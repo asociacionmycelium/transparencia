@@ -19,3 +19,8 @@ CLAUDE.local.md
 # Variables de entorno y secretos
 .env
 .env.*
+
+# Entorno de Python y caché de los tests
+.venv/
+__pycache__/
+.pytest_cache/
