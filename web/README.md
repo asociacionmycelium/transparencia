@@ -48,6 +48,7 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 | `firmantes` | Las claves públicas con las que se firman los cambios de `documentos` (formato `allowed_signers` de ssh-keygen). Un cambio sale como «Verificada» solo si lo firma una de ellas, en cualquier máquina. No se despliega |
 | `publico/` | Lo que se sirve o despliega, tal cual. Nada más |
 | `publico/index.html` | La página. Sin JavaScript (D26) |
+| `publico/privacidad.html` | La página de privacidad (#26). Su texto, entre `<!--G:privacidad-->`, sale de `documentos/privacidad.md`; el pie es el mismo de `index.html` |
 | `publico/estilo.css` | Todo el aspecto. Solo lo que usa la página; el resto está en `demo/estilo.css`. El final, entre `/*G:red*/` y `/*/G:red*/`, lo escribe `genera.py`: el tramo del scroll en el que crece cada trazo de la red |
 | `publico/favicon.svg` | El icono de la pestaña: una seta como las de la cabecera, tierra sobre albero. Escrito a mano |
 | `publico/tarjeta.png` | La imagen de la tarjeta al compartir (Open Graph), de 1200×630. La dibuja `genera.py` con el color de la superficie, las setas y el arranque de la red de `publico/estilo.css` y la propia página. No se edita a mano |
@@ -68,6 +69,8 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 | Datos | Lotes del ERP | Vacía; hueco #3 |
 | Una invitación | `manifiesto.md` | Real; el correo de contacto lo valida la Junta (P-012) |
 | Red de filamentos | Sin lotes: un filamento por seta, sembrado con el nombre, que se afina y se apaga hacia abajo | Con lotes, la huella del último (#2) |
+| Privacidad (`privacidad.html`) | `documentos/privacidad.md`, con la fecha de su último commit | Real. El texto lo conoce la Junta (P-012) |
+| Pie (las dos páginas) | `PIE` en `genera.py` | Real; «Información general», por escribir (#19) |
 | Tarjeta al compartir | Los `og:*` del `<head>`: el nombre, el titular de `manifiesto.md` y `tarjeta.png` | Preparada; se prueba en Telegram y Mastodon cuando se publique (P-012) |
 
 ## Reglas
@@ -75,6 +78,7 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 - Ningún dato de socios: ni nombres, ni autores de commits, ni correos personales. El domicilio, solo dentro de los Estatutos enlazados (D15).
 - Si una fuente cambia de forma (falta una sección del manifiesto, cambian las columnas de `pendientes.md`), el generador se para en vez de publicar algo a medias.
 - La red de filamentos también para el generador: cada seta tiene su filamento, ninguna rama empieza a crecer antes de que su madre llegue a donde nace y ningún punto se sale de la franja de la red.
+- `privacidad.md` tiene que llevar exactamente las secciones de `SECCIONES_PRIVACIDAD`, en ese orden y con texto, y estar en el historial de `documentos`; si no, el generador se para. Un texto sin subir no se publica.
 - Ningún hueco a la vista: si un `class="hueco"` pierde `hidden`, el generador se para.
 - Lo que sale de `documentos` se dice desde fuera: «este repositorio» en `pendientes.md` sale en la página como «el repositorio documentos» (`desde_fuera` en `genera.py`, #6).
 - La tarjeta al compartir apunta a `URL` de `genera.py` (hoy `https://asociacionmycelium.org/`): si la página se publica en otro dominio (#15), se cambia ahí y se regenera. La imagen solo se reescribe si cambian sus píxeles, y el generador se para si `estilo.css` no da los colores o si pesa 300 KB o más.
@@ -133,6 +137,8 @@ La página ya se publica en el dominio (#15). Quedan, a la espera de la Junta (P
 - El aviso de borrador: `<p class="borrador">` y el «(borrador)» del título.
 - La «Información general» del pie (#19).
 
+La página de privacidad (#26) ya está: la meta `robots` se queda hasta que la Junta haya visto el texto, que es suyo (P-012).
+
 ## Imagen
 La página se sirve desde una imagen propia, `ghcr.io/asociacionmycelium/transparencia-web` (D32, #15): nginx sin privilegios con `publico/` dentro y nada más. Ni `genera.py`, ni `firmantes`, ni este README entran en ella.
 
@@ -152,7 +158,7 @@ docker run --rm -d --name web --read-only --tmpfs /tmp --user 101:101 -p 8080:80
 python3 web/imagen/comprueba.py http://127.0.0.1:8080
 ```
 
-`comprueba.py` pide la raíz, una fuente y una ruta que no existe. Compara cada cabecera con `cabeceras`, comprueba que el nonce cambia en cada petición, que no hay cookies y que el servidor no dice su versión. Vale igual contra QA desde la red local. Contra prod no vale tal cual, porque Cloudflare añade su script de detección de bots y sus cookies `__cf_bm` y `cf_clearance` (D33).
+`comprueba.py` pide la raíz, `privacidad.html`, una fuente y una ruta que no existe. Compara cada cabecera con `cabeceras`, comprueba que el nonce cambia en cada petición, que no hay cookies y que el servidor no dice su versión. Vale igual contra QA desde la red local. Contra prod no vale tal cual, porque Cloudflare añade su script de detección de bots y sus cookies `__cf_bm` y `cf_clearance` (D33).
 
 **En GitHub** lo hace `.github/workflows/imagen.yml`. En cada pull request construye la imagen, la arranca como en el clúster (solo lectura, uid 101, sin capacidades), pasa `comprueba.py` y comprueba que los logs no guardan ni la IP, ni el `User-Agent`, ni el `Referer`, ni la query. En cada push a `main`, y cuando lo lanza `regenera`, hace lo mismo y además publica la imagen multiarquitectura como `sha-<7 primeros del commit>`. No despliega: a QA se llega con una release `vX.Y.Z` y a prod con `release-prod`, que promocionan el mismo digest sin reconstruir (D32).
 
