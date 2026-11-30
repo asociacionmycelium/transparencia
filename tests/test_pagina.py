@@ -1,4 +1,8 @@
 """La página: con las mismas fuentes sale igual, y nunca se escribe en el web/publico/ real."""
+import subprocess
+
+import pytest
+
 import genera
 from conftest import RAIZ, instantanea
 
@@ -18,3 +22,43 @@ def test_no_escribe_en_web_publico(documentos, publico):
     real = instantanea(RAIZ / "web" / "publico")
     genera.main()
     assert instantanea(RAIZ / "web" / "publico") == real
+
+
+def test_privacidad_sale_de_documentos_y_cumple_la_csp(documentos, publico):
+    genera.main()
+    html = (publico / "privacidad.html").read_text(encoding="utf-8")
+    assert "<h1>Privacidad de ejemplo</h1>" in html
+    assert "Actualizada el 1 de enero de 2026." in html
+    assert "<li>Un dato de ejemplo, que sigue en otra línea.</li>" in html
+    assert [s for s in genera.SECCIONES_PRIVACIDAD if f"<h2>{s}</h2>" not in html] == []
+    # main() ya la ha pasado por cumple_csp; aquí, lo que se ve desde fuera.
+    assert "<script" not in html and "style=" not in html
+
+
+def test_las_dos_paginas_llevan_el_mismo_pie_con_privacidad(documentos, publico):
+    genera.main()
+    pies = []
+    for nombre in ("index.html", "privacidad.html"):
+        html = (publico / nombre).read_text(encoding="utf-8")
+        pies.append(html[html.index("<!--G:pie-->"):html.index("<!--/G:pie-->")])
+    assert pies[0] == pies[1]
+    assert '<a href="privacidad.html">Privacidad</a>' in pies[0]
+
+
+def test_para_si_falta_una_seccion_de_privacidad(documentos, publico):
+    ruta = documentos / "privacidad.md"
+    ruta.write_text(ruta.read_text(encoding="utf-8").replace("## Cookies\n\nNinguna.\n\n", ""), encoding="utf-8")
+    antes = instantanea(publico)
+    with pytest.raises(SystemExit, match="las secciones de privacidad.md no son las que espera"):
+        genera.main()
+    assert instantanea(publico) == antes
+
+
+def test_para_si_privacidad_no_esta_en_el_historial(documentos, publico):
+    """Un privacidad.md que nunca se ha subido no se publica."""
+    subprocess.run(["rm", "-rf", ".git"], cwd=documentos, check=True)
+    for orden in (["git", "init", "-q"], ["git", "add", "-A", "--", ".", ":!privacidad.md"],
+                  ["git", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "Sin privacidad"]):
+        subprocess.run(orden, cwd=documentos, check=True, capture_output=True)
+    with pytest.raises(SystemExit, match="no está en el historial"):
+        genera.main()

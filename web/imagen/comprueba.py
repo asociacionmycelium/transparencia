@@ -5,7 +5,7 @@
     python3 web/imagen/comprueba.py http://127.0.0.1:8080
 
 Lo usa el CI contra la imagen recién construida, y sirve igual contra QA desde la red local. Mira
-la raíz, una fuente y una ruta que no existe (un 404 también tiene que llevar la CSP). Compara cada
+la raíz, privacidad.html, una fuente y una ruta que no existe (un 404 también tiene que llevar la CSP). Compara cada
 cabecera con web/cabeceras, con el nonce como 32 caracteres hexadecimales que cambian en cada
 petición, y además que no hay cookies y que el servidor no dice su versión.
 
@@ -77,7 +77,7 @@ def main():
         fuente = "/fuentes/" + woff[0].name if woff else None
 
     fallos, nonces = [], []
-    casos = [("/", 200), ("/no-existe-" + "x" * 8, 404)] + ([(fuente, 200)] if fuente else [])
+    casos = [("/", 200), ("/privacidad.html", 200), ("/no-existe-" + "x" * 8, 404)] + ([(fuente, 200)] if fuente else [])
     for ruta, estado in casos + [("/", 200)]:
         st, h = pedir(a.base, ruta)
         if st != estado:
