@@ -264,6 +264,27 @@ h1 {
 .pie ul { display: flex; flex-wrap: wrap; gap: 0.4rem 1.75rem; margin-bottom: 1rem; }
 .pie a { color: var(--hifa); }
 
+/* ---------- Hojas de texto (privacidad, #26) ---------- */
+
+.hoja { max-width: calc(44rem + 2 * var(--margen)); padding: 0 var(--margen) 5rem; }
+.hoja .marca { text-decoration: none; }
+.hoja h1 {
+  max-width: none;
+  margin: clamp(2rem, 8vh, 4rem) 0 1rem;
+  font-size: clamp(2.2rem, 5vw, 3.75rem);
+  font-weight: 250;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.actualizada { color: var(--tenue); font-size: 0.95rem; }
+.hoja main > p:not(.actualizada) { margin-top: 1.5rem; }
+.hoja section { margin-top: 2.75rem; }
+.hoja h2 { margin-bottom: 0.75rem; font-size: 1.4rem; font-weight: 700; line-height: 1.25; }
+.hoja section p + p, .hoja section p + ul, .hoja section ul + p { margin-top: 1em; }
+.hoja section ul { list-style: disc; padding-left: 1.25rem; }
+.hoja section li + li { margin-top: 0.4em; }
+.hoja .pie { margin-top: 4rem; }
+
 /* ---------- Pantallas estrechas ---------- */
 
 @media (max-width: 52rem) {

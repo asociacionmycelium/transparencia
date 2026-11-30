@@ -9,6 +9,8 @@ guion a partir de las fuentes reales, nunca a mano:
   asuntos                              documentos/junta/pendientes.md
   red, setas (y el final de publico/estilo.css)   la red de filamentos (sin lotes todavía)
   tarjeta (y publico/tarjeta.png)       publico/estilo.css, las setas y la red
+  privacidad (en publico/privacidad.html)   documentos/privacidad.md (#26)
+  pie (en las dos páginas)              PIE, aquí
 
 El único dato escrito aquí es ESTADO (constitución e inscripción), porque no
 tiene otra fuente. La maqueta de demo/ es la guía de diseño y no se toca: lo
@@ -39,6 +41,7 @@ from pathlib import Path
 
 AQUI = Path(__file__).parent
 PAGINA = AQUI / "publico" / "index.html"
+PRIVACIDAD = AQUI / "publico" / "privacidad.html"
 FIRMANTES = AQUI / "firmantes"
 DOCUMENTOS = Path(os.environ.get("MYCELIUM_DOCUMENTOS", AQUI.parent.parent / "documentos")).resolve()
 GITHUB_DOCUMENTOS = "https://github.com/asociacionmycelium/documentos"
@@ -245,6 +248,105 @@ def asuntos():
     if not filas:
         para("pendientes.md no tiene asuntos")
     return "\n".join(filas)
+
+
+# ---------- Privacidad (#26) ----------
+
+# Las secciones de documentos/privacidad.md, en este orden. Si cambian, el
+# generador se para: la página de privacidad no sale a medias.
+SECCIONES_PRIVACIDAD = ["Quién es responsable", "Qué datos y para qué", "Quién más los trata",
+                        "Cuánto tiempo", "Cookies", "Tus derechos"]
+
+
+def bloque_md(bloque, sangria):
+    """Un bloque de Markdown mínimo: una lista con «- » o un párrafo."""
+    lineas = [l.strip() for l in bloque.strip().splitlines()]
+    if lineas[0].startswith("#"):
+        para(f"privacidad.md lleva un título que la página no sabe colocar: {lineas[0]}")
+    if lineas[0].startswith("- "):
+        elementos = []
+        for l in lineas:
+            if l.startswith("- "):
+                elementos.append([l[2:]])
+            else:
+                elementos[-1].append(l)
+        return (f"{sangria}<ul>\n"
+                + "\n".join(f"{sangria}  <li>{en_linea(' '.join(e))}</li>" for e in elementos)
+                + f"\n{sangria}</ul>")
+    return f"{sangria}<p>{en_linea(' '.join(lineas))}</p>"
+
+
+def privacidad():
+    """La página de privacidad, desde documentos/privacidad.md.
+
+    El texto es institucional (lo conoce la Junta, P-012) y por eso vive en
+    documentos, con su historial firmado. La fecha de «Actualizada» es la del
+    último commit que lo cambió: si no está en el historial, no se publica.
+    """
+    titulo, entrada, secciones = None, [], []
+    for bloque in re.split(r"\n\s*\n", leer(DOCUMENTOS / "privacidad.md").strip()):
+        primera, _, resto = bloque.strip().partition("\n")
+        if primera.startswith("# "):
+            titulo = primera[2:].strip()
+            if resto.strip():
+                para("privacidad.md lleva texto pegado al título: deja una línea en blanco")
+        elif primera.startswith("## "):
+            secciones.append((primera[3:].strip(), [resto] if resto.strip() else []))
+        elif secciones:
+            secciones[-1][1].append(bloque)
+        else:
+            entrada.append(bloque)
+    if not titulo:
+        para("privacidad.md no tiene título (# …)")
+    nombres = [n for n, _ in secciones]
+    if nombres != SECCIONES_PRIVACIDAD:
+        para(f"las secciones de privacidad.md no son las que espera la página: {nombres}; "
+             f"esperaba {SECCIONES_PRIVACIDAD}")
+    vacias = [n for n, bloques in secciones if not bloques]
+    if vacias:
+        para(f"privacidad.md tiene secciones vacías: {', '.join(vacias)}")
+    try:
+        dia = subprocess.run(["git", "-C", str(DOCUMENTOS), "log", "-1", "--format=%cs", "--", "privacidad.md"],
+                             check=True, capture_output=True, text=True).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError) as e:
+        para(f"no puedo leer el historial de {DOCUMENTOS}: {e}")
+    if not dia:
+        para("privacidad.md no está en el historial de documentos: súbelo antes de publicarlo")
+    partes = [
+        f"\n    <h1>{en_linea(titulo)}</h1>",
+        f'    <p class="actualizada">Actualizada el {fecha_larga(dia)}. '
+        f'<a href="{GITHUB_DOCUMENTOS}/commits/main/privacidad.md">Cambios de este texto</a>.</p>',
+        *(bloque_md(b, "    ") for b in entrada),
+    ]
+    for nombre, bloques in secciones:
+        partes.append(f"    <section>\n      <h2>{en_linea(nombre)}</h2>\n"
+                      + "\n".join(bloque_md(b, "      ") for b in bloques) + "\n    </section>")
+    return "\n".join(partes) + "\n  "
+
+
+# ---------- Pie ----------
+
+# El mismo pie en todas las páginas: se escribe aquí una vez.
+PIE = [
+    ("Manifiesto", f"{GITHUB_DOCUMENTOS}/blob/main/manifiesto.md"),
+    ("Estatutos", f"{GITHUB_DOCUMENTOS}/blob/main/estatutos.md"),
+    ("Asuntos de la Junta", f"{GITHUB_DOCUMENTOS}/tree/main/junta"),
+    ("Código de esta plataforma", "https://github.com/asociacionmycelium/transparencia"),
+    ("Privacidad", "privacidad.html"),
+    ("Información general (por escribir)", None),   # #19, espera a la Junta (P-012)
+]
+
+
+def pie():
+    items = "\n".join(f'        <li><a href="{escape(u)}">{escape(t)}</a></li>' if u else f"        <li>{escape(t)}</li>"
+                      for t, u in PIE)
+    # La información básica de privacidad (art. 11 LOPDGDD: responsable, finalidad y
+    # derechos) va en el pie de cada página; el resto, en privacidad.html (#26).
+    return (f"\n      <ul>\n{items}\n      </ul>\n"
+            '      <p>Cloudflare ve tu IP para servir y proteger esta página. Responsable: Asociación Mycelium. '
+            'Tus derechos y lo demás, en <a href="privacidad.html">Privacidad</a>.</p>\n'
+            "      <p>El programa es libre (AGPL-3.0-or-later) y los textos también (CC BY-SA 4.0). "
+            "Cualquier asociación puede montar el suyo.</p>\n    ")
 
 
 # ---------- Red de filamentos (de demo/genera.py) ----------
@@ -865,22 +967,33 @@ def main():
         "setas": setas(),
         "red": red_vacia,
         "tarjeta": bloque_tarjeta(titular),
+        "pie": pie(),
     }
+    bloques_privacidad = {"privacidad": privacidad(), "pie": bloques["pie"]}
     # La imagen se genera antes de escribir nada: si un invariante para, no queda nada a medias.
     png, crudo = tarjeta(semilla)
-    html = PAGINA.read_text(encoding="utf-8")
+    html = rellenar(PAGINA, bloques)
+    html_privacidad = rellenar(PRIVACIDAD, bloques_privacidad)
+    css = css_con_red(ESTILO.read_text(encoding="utf-8"), reglas_red)
+    for h in (html, html_privacidad):
+        comprobar_huecos(h)
+        cumple_csp(h, css)
+    escribe_tarjeta(png, crudo)
+    PAGINA.write_text(html, encoding="utf-8")
+    PRIVACIDAD.write_text(html_privacidad, encoding="utf-8")
+    ESTILO.write_text(css, encoding="utf-8")
+    print(f"fuentes: {DOCUMENTOS}\nfilamentos: {n0}\n{len(html) / 1024:.0f} KB\ntarjeta: {len(png) / 1024:.0f} KB")
+
+
+def rellenar(ruta, bloques):
+    """La plantilla de ruta con cada <!--G:nombre-->…<!--/G:nombre--> escrito de nuevo."""
+    html = ruta.read_text(encoding="utf-8")
     for nombre, contenido in bloques.items():
         patron = re.compile(rf"(<!--G:{nombre}-->).*?(<!--/G:{nombre}-->)", re.S)
         if not patron.search(html):
-            para(f"falta el hueco {nombre} en {PAGINA}")
+            para(f"falta el hueco {nombre} en {ruta}")
         html = patron.sub(lambda m: m.group(1) + contenido + m.group(2), html)
-    comprobar_huecos(html)
-    css = css_con_red(ESTILO.read_text(encoding="utf-8"), reglas_red)
-    cumple_csp(html, css)
-    escribe_tarjeta(png, crudo)
-    PAGINA.write_text(html, encoding="utf-8")
-    ESTILO.write_text(css, encoding="utf-8")
-    print(f"fuentes: {DOCUMENTOS}\nfilamentos: {n0}\n{len(html) / 1024:.0f} KB\ntarjeta: {len(png) / 1024:.0f} KB")
+    return html
 
 
 if __name__ == "__main__":
