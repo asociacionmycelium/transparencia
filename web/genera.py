@@ -559,7 +559,8 @@ def setas():
     partes = [f'<svg viewBox="0 0 {ANCHO} {ALTO_SETAS + FRANJA}" role="presentation">']
     for d in formas_setas():
         partes.append(f'<path d="{d}"/>')
-    partes.append(f'<rect x="{-4 * ANCHO}" y="{ALTO_SETAS - 1}" width="{9 * ANCHO}" height="{FRANJA + 1}"/>')
+    # Un punto más por arriba y por abajo: sin costura con los pies de las setas ni con .bajo.
+    partes.append(f'<rect x="{-4 * ANCHO}" y="{ALTO_SETAS - 1}" width="{9 * ANCHO}" height="{FRANJA + 2}"/>')
     for x in BROTES:
         partes.append(f'<path class="hilo" d="M{x} {ALTO_SETAS}V{ALTO_SETAS + FRANJA}"/>')
     partes.append("</svg>")
