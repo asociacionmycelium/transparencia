@@ -2,7 +2,8 @@
 
 Los tests no dependen del repositorio documentos de al lado ni escriben en el
 web/publico/ real: usan las fuentes de ejemplo de tests/fuentes y una copia de
-web/publico/ en tmp_path.
+web/publico/ en tmp_path. Un fixture de sesión comprueba además que, al terminar
+la batería, el web/publico/ real no ha cambiado.
 """
 import os
 import shutil
@@ -28,6 +29,23 @@ def git_aislado(monkeypatch):
     monkeypatch.setenv("GIT_COMMITTER_EMAIL", "administracion@asociacionmycelium.org")
     monkeypatch.setenv("GIT_AUTHOR_DATE", "2026-01-01T12:00:00+00:00")
     monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-01-01T12:00:00+00:00")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def web_publico_intacto():
+    """Hace fallar la batería si algún test escribe en el web/publico/ real (p. ej. llama a `genera.main()` sin pedir el fixture `publico`)."""
+    real = RAIZ / "web" / "publico"
+    antes = instantanea(real)
+    yield
+    despues = instantanea(real)
+    cambiados = sorted(r for r in antes.keys() | despues.keys() if antes.get(r) != despues.get(r))
+    if cambiados:
+        pytest.fail(
+            f"web/publico/ ha cambiado durante la batería: {', '.join(cambiados)}. "
+            "Algún test escribe en la página real sin pedir el fixture `publico`; "
+            "`git checkout -- web/publico` la devuelve.",
+            pytrace=False,
+        )
 
 
 @pytest.fixture
