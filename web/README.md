@@ -124,7 +124,7 @@ El workflow `regenera` (`.github/workflows/regenera.yml`) se ejecuta una vez al 
 3. Prepara el commit sin mover ninguna rama y lo pasa por `scripts/guardia.sh`. Lo que sube el token del workflow no lanza otros workflows, así que después no pasaría ninguna guardia.
 4. Lo sube a `main` con la API de GitHub, que lo firma (D23). Si `main` ha cambiado mientras tanto, no sube nada y lo intenta la pasada siguiente.
 
-Por la misma razón, ese commit tampoco construye la imagen: cuando `regenera.py` ha subido un commit, `regenera` lanza después el workflow `imagen` sobre `main` por `workflow_dispatch` (ver «Imagen»). Si no encuentra `imagen.yml` (porque se ha borrado o renombrado), deja un aviso en la ejecución y no se construye ninguna imagen. Va por un cron diario y no por `repository_dispatch` desde `documentos`, para que `documentos` no guarde ninguna credencial con permiso de escritura aquí: un cambio puede tardar hasta un día en llegar a `main`.
+Por la misma razón, ese commit tampoco construye la imagen: cuando `regenera.py` ha subido un commit, `regenera` lanza después el workflow `imagen` sobre `main` por `workflow_dispatch` (ver «Imagen»). Si no puede consultar `imagen.yml`, porque se ha borrado o renombrado o porque falla la consulta a la API de GitHub (un fallo de la API o un token sin permiso), deja un aviso en la ejecución y no se construye ninguna imagen. El aviso dice lo mismo en todos los casos: el workflow no guarda el error de la consulta. Va por un cron diario y no por `repository_dispatch` desde `documentos`, para que `documentos` no guarde ninguna credencial con permiso de escritura aquí: un cambio puede tardar hasta un día en llegar a `main`.
 
 Para ver qué cambiaría sin subir nada: `python3 -B web/regenera.py --sin-publicar`.
 
