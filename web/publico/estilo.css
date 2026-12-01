@@ -48,6 +48,10 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html { scroll-padding-top: 2rem; }
+/* «Mirar bajo tierra» y la sonda bajan desplazándose, no de golpe. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
 
 body {
   margin: 0;
@@ -142,20 +146,24 @@ h1 {
 .setas path, .setas rect { fill: var(--tierra); }
 .setas .hilo { fill: none; stroke: var(--hifa); stroke-width: 3.2px; opacity: 0.5; }
 /* Donde las setas pisarían el texto, solo baja con la pantalla la línea del suelo. */
+/* Con escalado de pantalla fraccionario, dos piezas de tierra juntas pueden
+   dejar ver una línea de superficie entre ellas: se solapan 1px (arriba con la
+   franja de las setas, abajo con el borde de la pantalla y con .bajo). */
 .superficie::after {
   content: "";
   position: sticky;
-  bottom: 0;
+  bottom: -1px;
   z-index: 2;
   display: block;
-  height: 0.9rem;
-  margin: 0 calc(-1 * var(--margen));
+  height: calc(0.9rem + 1px);
+  margin: -1px calc(-1 * var(--margen)) 0;
   background: var(--tierra);
+  box-shadow: 0 1px 0 var(--tierra);
 }
 /* Desde 88rem las setas quedan a la derecha del texto (a 1440 px, 14 px de
    holgura): bajan con el suelo, con el arranque de los filamentos. */
 @media (min-width: 88rem) {
-  .setas { position: sticky; bottom: 0; }
+  .setas { position: sticky; bottom: -1px; }
   .superficie::after { display: none; }
 }
 
