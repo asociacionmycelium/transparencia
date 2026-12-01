@@ -59,7 +59,11 @@ por caso.
 ## 2. Navegador
 
 Los casos N1-N5 de [`casos.md`](casos.md), con Playwright, contra el mismo port-forward, a 390×844
-y a 1440×900. Las capturas se guardan en `.playwright-mcp/` (ignorado por git) y **no se suben**.
+y a 1440×900. Las capturas se guardan en `.playwright-mcp/` (ignorado por git) y **no se suben**:
+pasa siempre el nombre con ese prefijo (`.playwright-mcp/qa-vX.Y.Z-390.png`), porque sin él
+Playwright la deja en la raíz del repositorio. La captura de página completa no dibuja la red de
+filamentos, que va ligada al desplazamiento: para N5, desplaza a media página y haz otra captura
+de la vista.
 
 ## 3. Persona
 
