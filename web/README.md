@@ -190,4 +190,4 @@ Después se lanza a mano `release-prod` desde Actions, sobre `main`, con la mism
 4. La imagen trae amd64 y arm64.
 5. La versión no es anterior a la que corre prod.
 
-Usa los mismos secretos y la misma variable que `release-qa`. Antes de servir prod en el dominio hacen falta la página de privacidad (#26) y los logs sin IP (#25, hecho), según D33.
+Usa los mismos secretos y la misma variable que `release-qa`. Prod se sirve en el dominio desde el 01/12/2026, con lo que D33 pedía antes: la página de privacidad (#26) y los logs sin IP (#25).
