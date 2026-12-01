@@ -94,6 +94,8 @@ uv run pytest
 
 Usan fuentes de ejemplo propias (`tests/fuentes/`), sin el repositorio `documentos`, y escriben sobre una copia de `publico/` en un directorio temporal: aquí no tocan nada. Si un test escribe en el `publico/` de aquí, la batería falla al terminar y dice qué ficheros han cambiado. Comprueban que cada seta tiene su brote y que la red para si falta uno, que ninguna rama empieza a crecer antes de que su madre llegue, que con la misma semilla la red sale igual y que con las mismas fuentes la página no cambia al regenerar.
 
+`uv run pytest` corre también `tests/test_triaje.py`, que prueba el triaje de la skill `revisar-backlog` (D36) sin llamar a `gh` y sin usar `tests/fuentes/` ni `publico/`: si falla, el fallo está en `.claude/skills/revisar-backlog/scripts/triaje.py`, no en `web/`.
+
 ## Contraste
 Medido con WCAG 2 (mínimo AA, 4,5:1) el 26/11/2026 (#6). Sobre `--tierra`: texto y enlaces 12,98:1, tenue 6,74:1, lila 6,27:1, albero 7,82:1; tinta sobre albero, 8,53:1.
 
