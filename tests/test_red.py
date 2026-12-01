@@ -1,5 +1,6 @@
 """Invariantes de la red de filamentos: brotes, ramas y determinismo."""
 import hashlib
+import re
 
 import pytest
 
@@ -54,3 +55,14 @@ def test_la_red_es_determinista(densa):
     assert genera.red(SEMILLA, genera.BROTES, densa) == genera.red(SEMILLA, genera.BROTES, densa)
     # Con otra semilla sale otra red: la semilla se usa de verdad.
     assert genera.red("0", genera.BROTES, densa) != genera.red(SEMILLA, genera.BROTES, densa)
+
+
+def test_cada_seta_tiene_su_hilo_en_la_franja_de_tierra():
+    """El suelo que baja con la pantalla (#10) lleva el arranque de cada filamento."""
+    svg = genera.setas()
+    alto = genera.ALTO_SETAS + genera.FRANJA
+    assert f'viewBox="0 0 {genera.ANCHO} {alto}"' in svg
+    assert re.search(r'<rect x="-\d+" y="\d+" width="\d+" height="\d+"/>', svg)
+    hilos = re.findall(r'<path class="hilo" d="M(\d+) (\d+)V(\d+)"/>', svg)
+    assert sorted(int(x) for x, _, _ in hilos) == sorted(genera.BROTES)
+    assert all((int(a), int(b)) == (genera.ALTO_SETAS, alto) for _, a, b in hilos)

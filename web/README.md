@@ -69,6 +69,7 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 | Datos | Lotes del ERP | Vacía; hueco #3 |
 | Una invitación | `manifiesto.md` | Real; el correo de contacto lo valida la Junta (P-012) |
 | Red de filamentos | Sin lotes: un filamento por seta, sembrado con el nombre, que se afina y se apaga hacia abajo | Con lotes, la huella del último (#2) |
+| El suelo | `SETAS` en `genera.py`: las setas sobre una franja de tierra con el arranque de cada filamento | Se queda al pie de la pantalla mientras se lee la superficie y se asienta al llegar (`sticky`, sin animación, #10). Desde 88rem bajan las setas con él; más estrecho, solo la línea del suelo, para no tapar el texto |
 | Privacidad (`privacidad.html`) | `documentos/privacidad.md`, con la fecha de su último commit | Real. El texto lo conoce la Junta (P-012) |
 | Pie (las dos páginas) | `PIE` en `genera.py` | Real; «Información general», por escribir (#19) |
 | Tarjeta al compartir | Los `og:*` del `<head>`: el nombre, el titular de `manifiesto.md` y `tarjeta.png` | Preparada; se prueba en Telegram y Mastodon cuando se publique (P-012) |

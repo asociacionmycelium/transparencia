@@ -531,6 +531,7 @@ def tramos_red(trazos, ti):
 
 
 ALTO_SETAS = 170
+FRANJA = 30     # tierra bajo las setas: el suelo que acompaña la lectura de la superficie (#10)
 
 
 def formas_setas():
@@ -548,9 +549,19 @@ def formas_setas():
 
 
 def setas():
-    partes = [f'<svg viewBox="0 0 {ANCHO} {ALTO_SETAS}" role="presentation">']
+    """Las setas sobre una franja de tierra con el arranque de cada filamento (#10).
+
+    estilo.css la deja al pie de la pantalla mientras se lee la superficie. La franja
+    se sale del viewBox por los dos lados (el SVG no recorta) para llegar a los bordes
+    de la página; cada hilo baja recto desde su seta hasta donde nace su filamento
+    en la red de abajo.
+    """
+    partes = [f'<svg viewBox="0 0 {ANCHO} {ALTO_SETAS + FRANJA}" role="presentation">']
     for d in formas_setas():
         partes.append(f'<path d="{d}"/>')
+    partes.append(f'<rect x="{-4 * ANCHO}" y="{ALTO_SETAS - 1}" width="{9 * ANCHO}" height="{FRANJA + 1}"/>')
+    for x in BROTES:
+        partes.append(f'<path class="hilo" d="M{x} {ALTO_SETAS}V{ALTO_SETAS + FRANJA}"/>')
     partes.append("</svg>")
     return "\n".join(partes)
 
