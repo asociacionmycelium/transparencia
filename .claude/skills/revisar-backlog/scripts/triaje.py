@@ -21,6 +21,15 @@ Adaptado del script de triaje de otro proyecto. Lo propio de este proyecto:
      reconocen por la frase fija del último comentario («Espera a la Junta: …») y
      van, dentro de su prioridad, en un grupo aparte de una línea cada una
      (`--completo` saca la ficha entera).
+  4. Épicas (D29, D36): una issue con la etiqueta `épica` y sus hijas como
+     sub-issues. La épica no es candidata: sale en un bloque «Épicas» de una
+     línea, y sus hijas, dentro de su propia prioridad, bajo una subcabecera de
+     la épica. Avisa si una épica tiene todas sus hijas cerradas, si no tiene
+     hijas, si una hija tiene más prioridad que su épica, si una hija abierta
+     cuelga de una épica cerrada o de una issue que no es épica.
+  5. Lo que lleva el flujo automático (D30): las issues con alguna etiqueta
+     `flow:*`, incluidas sus épicas de release, no se tocan a mano. Van en un
+     bloque «En el flujo» de una línea cada una y no cuentan en los niveles.
 
 Uso:
     python3 .claude/skills/revisar-backlog/scripts/triaje.py [--json ruta.json] [--completo]
@@ -39,7 +48,10 @@ import sys
 from datetime import datetime, timezone
 
 REPO = "asociacionmycelium/transparencia"
-CAMPOS = "number,title,body,labels,comments,createdAt,updatedAt,url,author"
+CAMPOS = (
+    "number,title,body,labels,comments,createdAt,updatedAt,url,author,"
+    "parent,subIssues,subIssuesSummary"
+)
 
 # Referencia a otra issue de ESTE repo: «#123» pero no «#12345678» de un hash,
 # ni el «repo#123» de otro repo (lo veta el (?<![\w/#])), ni un color «#E2AE45».
@@ -56,6 +68,10 @@ BLOQUE_CODIGO = re.compile(r"^```.*?^```", re.M | re.S)
 CASILLA_HECHA = re.compile(r"^\s*[-*]\s*\[[xX]\]", re.M)
 CASILLA_PENDIENTE = re.compile(r"^\s*[-*]\s*\[ \]", re.M)
 PRIORIDAD = re.compile(r"^prioridad-(\d)$")
+EPICA = "épica"
+FLUJO = "flow:"
+# Épica de release del flujo: sus menciones son su lista de hijas, no taponamiento.
+SEGUIMIENTO = "flow:seguimiento"
 # Frase fija del último comentario cuando la issue no tiene trabajo hasta que pase
 # algo de fuera (la escribe `cerrar-sesion`): «Espera a la Junta: P-012»,
 # «Espera a la inscripción: …», «Espera a la cuenta bancaria: …», «Sigue abierta
@@ -114,6 +130,35 @@ def prioridades(issue: dict) -> list[int]:
     )
 
 
+def etiquetas(issue: dict) -> list[str]:
+    return [l["name"] for l in issue["labels"]]
+
+
+def es_epica(issue: dict) -> bool:
+    return EPICA in etiquetas(issue)
+
+
+def flujo(issue: dict) -> list[str]:
+    """Las etiquetas `flow:*` de la issue: si hay alguna, la lleva el flujo."""
+    return [e for e in etiquetas(issue) if e.startswith(FLUJO)]
+
+
+def padre(issue: dict) -> dict | None:
+    """La issue de la que cuelga como sub-issue (`number`, `state`, `title`), o None.
+
+    Una caché anterior a D36 no trae `parent`: cuenta como sin padre."""
+    return issue.get("parent") or None
+
+
+def hijas(issue: dict) -> list[dict]:
+    return (issue.get("subIssues") or {}).get("nodes") or []
+
+
+def lista_de_hijas(issue: dict) -> bool:
+    """Sus menciones son una lista de hijas (épica o épica de release del flujo)."""
+    return es_epica(issue) or SEGUIMIENTO in etiquetas(issue)
+
+
 def espera(issue: dict) -> str | None:
     """La frase si el ÚLTIMO comentario dice que la issue espera algo de fuera.
 
@@ -146,13 +191,15 @@ def ficha(i: dict, abiertas: set[int], entrantes: dict[int, set[int]], chars: in
     todo = prosa(cuerpo + "\n" + texto_coms)
     hechas, pend = casillas(cuerpo)
     hechas_c, pend_c = casillas(texto_coms)
-    etiquetas = ",".join(l["name"] for l in i["labels"]) or "-"
+    etiquetas_ = ",".join(etiquetas(i)) or "-"
 
     out = [f"## #{n} — {i['title']}"]
     out.append(
-        f"- etiquetas: {etiquetas} | creada hace {dias(i['createdAt'])}d, "
+        f"- etiquetas: {etiquetas_} | creada hace {dias(i['createdAt'])}d, "
         f"tocada hace {dias(i['updatedAt'])}d | cuerpo {len(cuerpo)} chars"
     )
+    if (p := padre(i)):
+        out.append(f"- épica: #{p['number']}")
     if hechas or pend:
         out.append(f"- casillas (cuerpo): {hechas} hechas / {pend} pendientes")
     if hechas_c or pend_c:
@@ -186,18 +233,69 @@ def ficha(i: dict, abiertas: set[int], entrantes: dict[int, set[int]], chars: in
     return out
 
 
+def avisos_de_epicas(issues: list[dict]) -> list[str]:
+    """Lo que no cuadra entre épicas e hijas (D29, D36). Solo mira issues abiertas;
+    de las hijas cerradas sabe lo que trae `subIssues` de su épica."""
+    por_numero = {i["number"]: i for i in issues}
+    out: list[str] = []
+    for i in issues:
+        n = i["number"]
+        if es_epica(i):
+            todas = hijas(i)
+            if not todas:
+                out.append(f"⚠ La épica #{n} no tiene sub-issues: enlaza sus hijas o ciérrala.")
+            elif all(h.get("state") == "CLOSED" for h in todas):
+                out.append(
+                    f"⚠ La épica #{n} tiene todas sus hijas cerradas: mira su «Se cierra cuando»."
+                )
+        p = padre(i)
+        if not p:
+            continue
+        if p.get("state") == "CLOSED":
+            out.append(f"⚠ #{n} sigue abierta y cuelga de la épica #{p['number']}, que está cerrada.")
+            continue
+        e = por_numero.get(p["number"])
+        if e is None:
+            continue
+        if not es_epica(e):
+            out.append(f"⚠ #{n} cuelga de #{p['number']}, que no lleva la etiqueta `{EPICA}`.")
+            continue
+        ph, pe = prioridades(i), prioridades(e)
+        if ph and pe and ph[0] < pe[0]:
+            out.append(
+                f"⚠ #{n} (prioridad-{ph[0]}) está por encima de su épica #{p['number']} "
+                f"(prioridad-{pe[0]}): la épica lleva la de su hija más alta (D29)."
+            )
+    return out
+
+
 def informe(issues: list[dict], chars: int = 400, completo: bool = False) -> str:
-    """El triaje entero como texto. Dentro de cada prioridad, primero lo que tiene
-    trabajo (ficha completa) y después lo que espera algo de fuera (una línea y su
-    frase; con `completo`, también la ficha)."""
+    """El triaje entero como texto. Arriba, las épicas en una línea cada una.
+    Dentro de cada prioridad, primero lo que tiene trabajo (ficha completa; las
+    hijas de una épica juntas bajo su subcabecera) y después lo que espera algo de
+    fuera (una línea y su frase; con `completo`, también la ficha). Al final, lo
+    que lleva el flujo, en una línea cada una."""
     abiertas = {i["number"] for i in issues}
-    # Sin prioridad va al final (9) para que se vea que falta.
-    issues = sorted(issues, key=lambda i: ((prioridades(i) or [9])[0], i["number"]))
+    titulos = {i["number"]: i["title"] for i in issues}
+
+    def epica_de(i: dict) -> int:
+        p = padre(i)
+        return p["number"] if p else 0
+
+    # Sin prioridad va al final (9) para que se vea que falta. Las hijas de una
+    # misma épica, juntas y después de las sueltas.
+    issues = sorted(issues, key=lambda i: ((prioridades(i) or [9])[0], epica_de(i), i["number"]))
+    epicas = [i for i in issues if es_epica(i)]
+    en_flujo = [i for i in issues if flujo(i) and not es_epica(i)]
+    candidatas = [i for i in issues if not es_epica(i) and not flujo(i)]
 
     # Quién menciona a quién. Solo contamos referencias *desde otra issue abierta*
-    # hacia esta: es la señal de taponamiento que buscamos.
+    # hacia esta: es la señal de taponamiento que buscamos. Una épica (o una
+    # épica de release del flujo) menciona a sus hijas porque las lista: no cuenta.
     entrantes: dict[int, set[int]] = {n: set() for n in abiertas}
     for i in issues:
+        if lista_de_hijas(i):
+            continue
         texto = prosa((i["body"] or "") + "\n" + "\n".join(c["body"] or "" for c in i["comments"]))
         for m in REF.findall(texto):
             destino = int(m)
@@ -206,15 +304,19 @@ def informe(issues: list[dict], chars: int = 400, completo: bool = False) -> str
 
     esperan_de = {i["number"]: espera(i) for i in issues}
     niveles: dict[str, list[dict]] = {}
-    for i in issues:
+    for i in candidatas:
         niveles.setdefault(nivel(i), []).append(i)
 
     def cuenta(lista: list[dict]) -> str:
         e = sum(1 for i in lista if esperan_de[i["number"]])
         return f"{len(lista)} ({len(lista) - e} con trabajo, {e} esperan algo de fuera)"
 
+    def de_la_epica(i: dict) -> str:
+        n = epica_de(i)
+        return f" (épica #{n})" if n else ""
+
     out: list[str] = []
-    sin_prio = [i["number"] for i in issues if not prioridades(i)]
+    sin_prio = [i["number"] for i in issues if not prioridades(i) and not flujo(i)]
     varias = [i["number"] for i in issues if len(prioridades(i)) > 1]
     out.append(f"# Triaje {REPO}: {len(issues)} issues abiertas, por prioridad y número")
     if not issues:
@@ -224,21 +326,48 @@ def informe(issues: list[dict], chars: int = 400, completo: bool = False) -> str
         out.append(f"⚠ Sin `prioridad-N`: {', '.join('#' + str(n) for n in sin_prio)}")
     if varias:
         out.append(f"⚠ Con más de una prioridad: {', '.join('#' + str(n) for n in varias)}")
+    out.extend(avisos_de_epicas(issues))
     out.append("")
     for nom, lista in niveles.items():
         out.append(f"- {nom}: {cuenta(lista)}")
+    out.append(f"- épicas: {len(epicas)} · en el flujo: {len(en_flujo)} (no son candidatas)")
     out.append("")
-    out.append("Esto mide, no ordena del todo. `ref<-` = issues abiertas que la mencionan;")
-    out.append("`cruza a` = otro repo (casi siempre `documentos`); `decisiones`, `junta` y")
-    out.append("`docs` = qué leer para entenderla (docs/01, junta/pendientes.md, docs/0N).")
-    out.append("«Esperan algo de fuera» sale de la frase del último comentario; su")
-    out.append("prioridad no cambia.\n")
+    out.append("Esto mide, no ordena del todo. `ref<-` = issues abiertas que la mencionan")
+    out.append("(sin contar la lista de hijas de una épica); `cruza a` = otro repo (casi")
+    out.append("siempre `documentos`); `decisiones`, `junta` y `docs` = qué leer para")
+    out.append("entenderla (docs/01, junta/pendientes.md, docs/0N). «Esperan algo de fuera»")
+    out.append("sale de la frase del último comentario; su prioridad no cambia. Las épicas")
+    out.append("y lo que lleva el flujo (`flow:*`) no son candidatas (D36).\n")
+
+    if epicas:
+        out.append(f"# — Épicas: {len(epicas)} (no son candidatas; sus hijas van en su prioridad) —\n")
+        for e in epicas:
+            todas = sorted(hijas(e), key=lambda h: h["number"])
+            cerradas = sum(1 for h in todas if h.get("state") == "CLOSED")
+            prio = nivel(e)
+            linea = f"- #{e['number']} — {e['title']} · {prio} · hijas cerradas {cerradas}/{len(todas)}"
+            abiertas_h = [h["number"] for h in todas if h.get("state") != "CLOSED"]
+            if abiertas_h:
+                linea += ": abiertas " + " ".join(f"#{h}" for h in abiertas_h)
+            out.append(linea)
+            if flujo(e):
+                out.append(f"  en el flujo, solo seguimiento ({', '.join(flujo(e))})")
+            if esperan_de[e["number"]]:
+                out.append(f"  > {esperan_de[e['number']]}")
+        out.append("")
 
     for nom, lista in niveles.items():
         out.append(f"# — {nom}: {cuenta(lista)} —\n")
+        grupo = 0
         for i in lista:
-            if not esperan_de[i["number"]]:
-                out.extend(ficha(i, abiertas, entrantes, chars))
+            if esperan_de[i["number"]]:
+                continue
+            n = epica_de(i)
+            if n and n != grupo:
+                titulo = titulos.get(n) or (padre(i) or {}).get("title", "")
+                out.append(f"### De la épica #{n} — {titulo}\n")
+            grupo = n
+            out.extend(ficha(i, abiertas, entrantes, chars))
         en_espera = [i for i in lista if esperan_de[i["number"]]]
         if not en_espera:
             continue
@@ -248,8 +377,22 @@ def informe(issues: list[dict], chars: int = 400, completo: bool = False) -> str
                 out.extend(ficha(i, abiertas, entrantes, chars))
                 continue
             k = len(entrantes[i["number"]])
-            out.append(f"- #{i['number']} — {i['title']}" + (f" · ref<- {k}" if k else ""))
+            out.append(
+                f"- #{i['number']} — {i['title']}{de_la_epica(i)}" + (f" · ref<- {k}" if k else "")
+            )
             out.append(f"  > {esperan_de[i['number']]}")
+        out.append("")
+
+    if en_flujo:
+        out.append(f"# — En el flujo: {len(en_flujo)} (no se tocan a mano, D30) —\n")
+        for i in sorted(en_flujo, key=lambda i: i["number"]):
+            prio = prioridades(i)
+            extra = f" · prioridad-{prio[0]}" if prio else ""
+            out.append(
+                f"- #{i['number']} — {i['title']}{de_la_epica(i)} · {', '.join(flujo(i))}{extra}"
+            )
+            if esperan_de[i["number"]]:
+                out.append(f"  > {esperan_de[i['number']]}")
         out.append("")
 
     out.append("---")

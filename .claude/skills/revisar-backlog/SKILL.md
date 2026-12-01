@@ -1,6 +1,6 @@
 ---
 name: revisar-backlog
-description: Revisa todas las issues abiertas de `asociacionmycelium/transparencia` con sus comentarios, las ordena respetando su `prioridad-1..4` y, dentro de cada nivel, por lo que desbloquea (otras issues, lo que necesita ver la Junta, el orden de `docs/06`) y por lo que expone (datos de socios, citas legales sin cotejar), separa las que esperan algo de fuera (Junta, inscripción, cuenta bancaria) y propone cuál trabajar en esta sesión diciendo si basta con Claude Code o hace falta la Junta, el verificador legal o Claude Design. Úsala siempre que se pregunte por dónde seguir, qué hay pendiente, qué toca hoy, qué issue atacar, "repasa el backlog", "revisa las issues", "qué es lo más urgente", "por dónde empiezo", y también al arrancar una sesión sin tarea asignada, aunque no se nombren las issues.
+description: Revisa todas las issues abiertas de `asociacionmycelium/transparencia` con sus comentarios, las ordena respetando su `prioridad-1..4` y, dentro de cada nivel, por lo que desbloquea (otras issues, lo que necesita ver la Junta, el orden de `docs/06`) y por lo que expone (datos de socios, citas legales sin cotejar), separa las que esperan algo de fuera (Junta, inscripción, cuenta bancaria), deja fuera de las candidatas las épicas y lo que lleva el flujo automático, y propone cuál trabajar en esta sesión diciendo si basta con Claude Code o hace falta la Junta, el verificador legal o Claude Design. Úsala siempre que se pregunte por dónde seguir, qué hay pendiente, qué toca hoy, qué issue atacar, "repasa el backlog", "revisa las issues", "qué es lo más urgente", "por dónde empiezo", y también al arrancar una sesión sin tarea asignada, aunque no se nombren las issues.
 ---
 
 # Revisar el backlog y elegir la issue de la sesión (transparencia)
@@ -34,7 +34,9 @@ python3 .claude/skills/revisar-backlog/scripts/triaje.py --json <scratchpad>/tri
 Una sola llamada a `gh` y una ficha por issue, **ya agrupada por prioridad**: etiquetas, edad,
 casillas, `ref<-` (issues abiertas que la mencionan), `cruza a` (otros repos, casi siempre
 `documentos`), `decisiones` (D-NN), `junta` (P-NNN), `docs` citados y la cola del último
-comentario. Avisa arriba si alguna issue no tiene prioridad o tiene más de una.
+comentario. Avisa arriba si alguna issue no tiene prioridad o tiene más de una, y de lo que no
+cuadra entre épicas e hijas (ver abajo). Las épicas y lo que lleva el flujo van en bloques aparte
+y no cuentan en los niveles (D36).
 
 El `--json` cachea la respuesta cruda. Reutilízalo en la misma sesión, pero **no** si han pasado
 horas o se han tocado issues: bórralo y vuelve a tirar.
@@ -52,6 +54,23 @@ Lecturas del triaje que conviene no equivocar:
   ya llegó (un acuerdo nuevo en `pendientes.md`, la inscripción en `CLAUDE.md`). Si una del grupo
   tiene trabajo, o al revés, el último comentario no lo dice bien: avísalo. `--completo` saca
   también sus fichas.
+- **«Épicas»** es el bloque de arriba, con una línea por épica (D29): su prioridad, cuántas hijas
+  hay cerradas y cuáles siguen abiertas. Una épica **no es candidata**: dice qué falta para un
+  objetivo. Sus hijas van en su propia prioridad, juntas bajo «De la épica #N», y su ficha dice
+  `épica: #N`. Una épica no cuenta en el `ref<-` de sus hijas: las menciona porque las lista.
+- **Avisos de épicas**, arriba, junto a los de prioridad. Cada uno pide algo distinto:
+  - *todas sus hijas cerradas*: lee su «Se cierra cuando». Si se cumple, se propone cerrarla; si
+    no, su último comentario debe decir qué espera.
+  - *sin sub-issues*: le faltan las hijas enlazadas, o sobra la épica.
+  - *una hija por encima de su épica*: D29 le da a la épica la prioridad de su hija más alta.
+    Propón subir la de la épica.
+  - *hija de una épica cerrada*, o *de una issue sin la etiqueta `épica`*: el enlace está mal.
+    Propón moverla o quitarle el padre.
+- **«En el flujo»** es el bloque de abajo: las issues con alguna etiqueta `flow:*`, incluidas las
+  épicas de release del flujo (sin prioridad, con las hijas en casillas del cuerpo). Las lleva el
+  flujo automático y **no se tocan a mano** (D30): no son candidatas. Si una conviene hacerla en
+  sesión (porque el flujo la paró o no puede con ella), se le dice a la persona, que es quien la
+  saca del flujo.
 
 Añade después datos baratos que el triaje no trae:
 
@@ -142,8 +161,10 @@ Siempre en este formato, en el terminal (nada de ficheros: envejecen en cuanto s
 **Encaje en la sesión** — ver abajo.
 ```
 
-El ranking lleva **todas** las issues abiertas; la ficha, solo las 3 primeras. Las que esperan
-algo de fuera van en **una fila por prioridad** con sus números y lo que esperan. Las de
+El ranking lleva **todas** las issues abiertas que no son épicas ni están en el flujo; la ficha,
+solo las 3 primeras. Las que esperan algo de fuera van en **una fila por prioridad** con sus
+números y lo que esperan. Lo que lleva el flujo va en **una fila** con sus números y su etiqueta
+`flow:*`, y las épicas en **una línea** bajo la tabla, con cuántas hijas les quedan. Las de
 prioridad 3–4 se pueden resumir en una fila. Las descartadas (hechas, desfasadas, bloqueadas)
 van en una línea al final diciendo por qué.
 
@@ -181,6 +202,8 @@ verificador legal para lo legal).
 - No ignores la prioridad ni la cambies: si una etiqueta parece mal, se dice y se propone.
 - No etiquetes, comentes, abras ni cierres issues durante la revisión. Poner el backlog al día es
   trabajo de `cerrar-sesion`; si algo merece un comentario, apúntalo y dilo.
+- No propongas como tarea una épica ni una issue con etiqueta `flow:*` (D36). Las épicas de
+  release del flujo no se cierran ni se les mueven hijas a mano.
 - No conviertas un asunto de la Junta en issue: va a `junta/pendientes.md` (D24).
 - No reabras decisiones de `docs/01` porque una issue lo sugiera: se escala a la persona.
 - No escribas, ni propongas escribir, nombres de socios, nombres unidos a cargos, correos

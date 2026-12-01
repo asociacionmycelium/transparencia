@@ -34,6 +34,12 @@ Antes de consolidar, porque estos ficheros también son trabajo de la sesión:
   - `prioridad-4`: apuntado para que no se pierda.
 
   Cuerpo para quien no estuvo hoy: qué se vio, dónde, la propuesta y el criterio de aceptación, con las D-NN, P-NNN y docs que la explican. **Es público**: nada de datos de socios. Lo que tenga que decidir la Junta no es una issue: va a `pendientes.md` y la issue lo enlaza. Las issues terminadas se cierran con un comentario de qué se hizo. Si una issue se queda sin trabajo hasta que pase algo de fuera, su **último** comentario acaba con una frase fija: «Espera a la Junta: P-NNN», «Espera a la inscripción: …», «Espera a la cuenta bancaria: …» o «Sigue abierta hasta el DD/MM: …».
+
+  **Épicas** (D29, D36): una issue con la etiqueta `épica`, una sola prioridad (la de su hija más alta) y sus hijas como sub-issues. Cada una dice su objetivo, sus hijas y cuándo se cierra.
+  - *Al abrir una issue*, mira las épicas abiertas (`gh issue list -R asociacionmycelium/transparencia --label épica`). Si la issue va en una, ábrela con `gh issue create … --parent <épica>` o enlázala después con `gh issue edit <n> --parent <épica>`. Si la hija tiene más prioridad que la épica, sube la de la épica.
+  - *Al cerrar una hija*, si era la última abierta, lee el «Se cierra cuando» de su épica. Si se cumple, ciérrala con un comentario de qué se consiguió. Si no, el último comentario de la épica acaba con la frase fija de lo que espera. Una épica **no** se cierra solo porque no le queden hijas. Si la hija cerrada era la de más prioridad, ajusta la de la épica a la de la hija más alta que quede.
+
+  **Lo que lleva el flujo automático** (D30): una issue con alguna etiqueta `flow:*`, incluidas las épicas de release del flujo, no se cierra, no se comenta, no se reetiqueta y no se le mueven hijas a mano. Si hace falta, díselo antes a la persona: sacarla del flujo es decisión suya.
 - **Lo privado** (preferencias personales, datos que no se publican) → `CLAUDE.local.md`, que git ignora. Nunca a un fichero versionado.
 
 ## 2. Todo lo legal está cotejado
