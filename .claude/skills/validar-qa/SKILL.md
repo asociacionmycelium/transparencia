@@ -60,10 +60,29 @@ por caso.
 
 Los casos N1-N5 de [`casos.md`](casos.md), con Playwright, contra el mismo port-forward, a 390×844
 y a 1440×900. Las capturas se guardan en `.playwright-mcp/` (ignorado por git) y **no se suben**:
-pasa siempre el nombre con ese prefijo (`.playwright-mcp/qa-vX.Y.Z-390.png`), porque sin él
-Playwright la deja en la raíz del repositorio. La captura de página completa no dibuja la red de
-filamentos, que va ligada al desplazamiento: para N5, desplaza a media página y haz otra captura
-de la vista.
+pasa siempre el nombre con ese prefijo (`.playwright-mcp/qa-vX.Y.Z-390-arriba.png`), porque sin
+él Playwright la deja en la raíz del repositorio.
+
+La evidencia de N5 son **capturas de la vista** (`browser_take_screenshot` sin `fullPage`), arriba
+del todo y a media página, en cada anchura. La de página completa no sirve para mirar dos cosas:
+
+- **La banda del suelo.** Desde #10 va fija al pie de la vista mientras se lee la superficie. La
+  captura de página completa la pinta donde caía el pie de la primera vista (a 900 px en 1440×900),
+  encima del texto de «Por qué existimos». En la vista real el texto pasa por detrás.
+- **La red de filamentos.** Va con `animation-timeline`, ligada al desplazamiento: solo se dibuja
+  al desplazar la página.
+
+Si se hace, la de página completa vale solo como mapa de secciones, y lo que salga mal en ella de
+esas dos cosas no es un hallazgo. Para desplazar, con `browser_evaluate`:
+
+```js
+() => { const top = (document.documentElement.scrollHeight - innerHeight) / 2;
+        window.scrollTo({ top, behavior: 'instant' }); return scrollY; }
+```
+
+Tiene que ser `behavior: 'instant'`: la página tiene `scroll-behavior: smooth` y un `scrollTo` sin
+él devuelve `scrollY = 0` cuando se captura. Antes de capturar, comprueba que `scrollY` es el que
+pediste (`top: 0` para la de arriba).
 
 ## 3. Persona
 
