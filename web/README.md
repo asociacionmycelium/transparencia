@@ -23,7 +23,7 @@ python3 -B web/genera.py && git diff --exit-code -- web/publico
 
 Si sale una diferencia, es que alguien ha tocado a mano lo que hay entre `<!--G:…-->` o que `documentos` ha cambiado y falta regenerar: se regenera y se sube. Si el generador se para, lo dice el mensaje: una fuente que ha cambiado de forma, una seta sin filamento, un hueco a la vista, algo que la CSP bloquearía o unas cabeceras que no son las de `cabeceras`.
 
-Desde que esté en `main` el workflow `pagina` (`.github/workflows/pagina.yml`, se añade a mano tras el merge de #11), GitHub lo hace en cada push y pull request, una vez al día y a mano; hasta entonces, la comprobación es la de arriba, a mano. Saca `transparencia` y `documentos` uno al lado del otro, regenera con `MYCELIUM_DOCUMENTOS` apuntando a `documentos` y falla si `web/publico` cambia. La ejecución diaria es la que avisa cuando `documentos` avanza y nadie ha regenerado. Regenerar y subir solo lo que cambia en `documentos` lo hace el workflow `regenera`: ver «Regeneración».
+GitHub lo hace con el workflow `pagina` (`.github/workflows/pagina.yml`) en cada push y pull request, una vez al día a las 06:17 UTC y cuando se lanza a mano desde Actions. Saca `transparencia` y `documentos` uno al lado del otro, regenera con `MYCELIUM_DOCUMENTOS` apuntando a `documentos` y falla si `web/publico` cambia. La ejecución diaria es la que avisa cuando `documentos` avanza y nadie ha regenerado. Regenerar y subir solo lo que cambia en `documentos` lo hace el workflow `regenera`: ver «Regeneración».
 
 Las firmas se comprueban contra `firmantes`, no contra la configuración de git de cada máquina. `genera.py` se la pasa a git solo para esa llamada (`-c gpg.ssh.allowedSignersFile=`), sin tocar la configuración global, y por eso la página sale igual aquí y en GitHub.
 
@@ -117,18 +117,18 @@ Con `<meta http-equiv>` en la página se perdería casi todo: HSTS no vale en un
 
 ## Regeneración
 
-El workflow `regenera` (`.github/workflows/regenera.yml`, se añade a mano tras el merge de #12) se ejecuta una vez al día y a mano, desde Actions. Saca `main` y `documentos` y lanza `regenera.py`, que:
+El workflow `regenera` (`.github/workflows/regenera.yml`) se ejecuta una vez al día a las 05:23 UTC y cuando se lanza a mano desde Actions. Saca `main` y `documentos` y lanza `regenera.py`, que:
 
 1. Regenera la página con `genera.py`. Si no cambia nada, dice `nada que regenerar` y acaba.
 2. Se para si un cambio de `documentos` que la página daba por «Verificada» deja de serlo: es que falta su clave en `firmantes`.
 3. Prepara el commit sin mover ninguna rama y lo pasa por `scripts/guardia.sh`. Lo que sube el token del workflow no lanza otros workflows, así que después no pasaría ninguna guardia.
 4. Lo sube a `main` con la API de GitHub, que lo firma (D23). Si `main` ha cambiado mientras tanto, no sube nada y lo intenta la pasada siguiente.
 
-Por la misma razón, ese commit tampoco construye la imagen: `regenera` la pide después por `workflow_dispatch` al workflow `imagen` de #15. Mientras ese workflow no exista, avisa y no hace nada. Va por un cron diario y no por `repository_dispatch` desde `documentos`, para que `documentos` no guarde ninguna credencial con permiso de escritura aquí: un cambio puede tardar hasta un día en llegar a `main`.
+Por la misma razón, ese commit tampoco construye la imagen: cuando `regenera.py` ha subido un commit, `regenera` lanza después el workflow `imagen` sobre `main` por `workflow_dispatch` (ver «Imagen»). Si no encuentra `imagen.yml` (porque se ha borrado o renombrado), deja un aviso en la ejecución y no se construye ninguna imagen. Va por un cron diario y no por `repository_dispatch` desde `documentos`, para que `documentos` no guarde ninguna credencial con permiso de escritura aquí: un cambio puede tardar hasta un día en llegar a `main`.
 
 Para ver qué cambiaría sin subir nada: `python3 -B web/regenera.py --sin-publicar`.
 
-La imagen nueva no se despliega sola. Un cambio de `documentos` llega a QA con la siguiente release, al crear la etiqueta `vX.Y.Z` en `main` (`release-qa`), y a prod cuando se lanza a mano `release-prod` para esa versión, con la comprobación de QA en verde. Esa cadena la monta #15: hasta entonces, la página regenerada se queda en `main`.
+La imagen nueva no se despliega sola. Un cambio de `documentos` llega a QA con la siguiente release, cuando se lanza a mano `release-qa` con la versión `vX.Y.Z`, que crea la etiqueta en ese commit de `main` (ver «Llevar a QA»), y a prod cuando se lanza a mano `release-prod` para esa versión, con la comprobación de QA en verde (ver «Llevar a prod»).
 
 ## Pendiente de P-012
 
