@@ -57,7 +57,7 @@ async () => { await document.fonts.ready; return {
 | N2 | Navegador | `deFuera` está vacío, `cookies` vacío y `scripts` es 0 |
 | N3 | Navegador | Las dos familias, «Atkinson Hyperlegible Next» y «Atkinson Hyperlegible Mono», salen `loaded` (la cursiva puede salir `unloaded` si la página no la usa) |
 | N4 | Navegador | A 390 no hay desbordamiento horizontal (`desborda: false`) |
-| N5 | Navegador | Captura de pantalla completa en las dos anchuras, mirada: la cabecera, la red de filamentos y las secciones se ven como en `main`. Las capturas no se suben al repositorio. Una diferencia visual sin explicación es **P1**, no P0 |
+| N5 | Navegador | Capturas **de la vista** en las dos anchuras, miradas: **arriba del todo** (la cabecera y la banda del suelo al pie de la vista) y **a media página** (la red de filamentos dibujada), desplazando con `behavior: 'instant'` (ver `SKILL.md`, «Navegador»). Las secciones se ven como en `main`. La de página completa, si se hace, es solo un mapa de secciones: en ella la banda fija sale fuera de sitio y los filamentos no salen, y eso no es un hallazgo. Las capturas no se suben al repositorio. Una diferencia visual sin explicación es **P1**, no P0 |
 
 ## Persona
 
