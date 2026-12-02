@@ -5,8 +5,8 @@
 1. **Landing de la asociación** (siguiente paso; ver `07-landing.md`). Base de diseño hecha el 26/11/2026 en [`demo/`](../demo/README.md) (D26): falta pulirla, enseñarla a la Junta (P-012) y decidir cómo se produce la definitiva. Primer trabajo: decidir qué enseña ya con lo que hay de verdad hoy y hacer esa versión ([#1](https://github.com/asociacionmycelium/transparencia/issues/1)). Motivo: aún no hay cuenta bancaria ni inscripción, así que no hay cuentas que publicar.
 2. **Alcance de la v1 de la plataforma.** Propuesta de Claude: solo cuentas públicas — agente publicando desde Excel/CSV, log verificable con anclaje y web sencilla. Útil desde el día uno y sin necesidad de identidad. Votación y gobierno en una segunda fase. Arrancar cuando haya cuenta bancaria.
 3. **Diseño RGPD del log** (doc 05).
-4. **Mecánica de propuestas y votación** (doc 04).
-5. **Entrada de decisiones de Junta y Asamblea** y configurabilidad por entidad.
+4. **Mecánica de propuestas y votación** (doc 04). Desde el 02/12/2026 (D37) aquí no se vota ni se acuerda: los órganos votan en [`votaciones`](https://github.com/asociacionmycelium/votaciones), y dónde se hace la votación ciudadana está por decidir. Aquí queda qué se publica y cómo.
+5. **Entrada de decisiones de Junta y Asamblea** y configurabilidad por entidad. Las decisiones llegan de `votaciones` con un contrato de datos que se decide con el primer acuerdo real ([votaciones#7](https://github.com/asociacionmycelium/votaciones/issues/7)), sin el voto de cada cargo hasta que haya un análisis propio (D37).
 6. **Detalle contable**: categorías, proyectos, fondos finalistas, qué se tapa en facturas.
 7. **Responsabilidad como plataforma**: condiciones de uso, moderación (LSSI), menores.
 8. **Proyecto open source**: AGPLv3, gobernanza de contribuciones y hoja de ruta (podría decidirse con la propia plataforma), nombre (comprobar OEPM y EUIPO).
