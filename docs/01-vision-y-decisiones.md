@@ -4,8 +4,8 @@
 Una plataforma open source y autoalojable que cualquier asociación pueda conectar a su sistema para publicar, de forma verificable y diaria:
 - sus **cuentas** (movimientos, justificantes anonimizados, presupuesto frente a ejecución, cuentas anuales);
 - la **trazabilidad** del dinero (fondos finalistas, origen agregado de ingresos);
-- sus **decisiones de gobierno** (acuerdos, votos, conflictos de interés, actas);
-- las **propuestas ciudadanas** de proyectos y su votación;
+- sus **decisiones de gobierno** (acuerdos, conflictos de interés, actas);
+- las **propuestas ciudadanas** de proyectos y el resultado de su votación;
 - su **actividad e impacto** por proyecto.
 
 ## Módulos
@@ -15,18 +15,18 @@ Una plataforma open source y autoalojable que cualquier asociación pueda conect
 | Ledger público | Log append-only verificable, anclaje de hashes, correcciones visibles |
 | Cuentas | Movimientos, justificantes anonimizados, presupuesto vs ejecución, cuentas anuales |
 | Trazabilidad | Fondos finalistas, origen de ingresos agregado, donantes solo con consentimiento |
-| Propuestas | Propuesta abierta, voto igual para todos, respuesta razonada obligatoria |
-| Gobierno | Acuerdos, votos nominales, conflictos de interés, actas; reglas configurables por entidad |
+| Propuestas | Publica las propuestas, su recuento y la respuesta razonada obligatoria. Se propone y se vota fuera de esta plataforma (D37) |
+| Gobierno | Publica los acuerdos y las actas que le entrega la plataforma [`votaciones`](https://github.com/asociacionmycelium/votaciones), donde se vota y se acuerda. Sin el voto de cada cargo hasta que haya un análisis propio (D37) |
 | Proyectos | Ficha por proyecto: estado, coste, horas voluntarias, impacto agregado, repositorio |
 | Datos abiertos | API, CSV/JSON, export IATI |
-| Identidad | Registro tradicional + verificación para votar (ver doc 03) |
+| Identidad | Fuera de esta plataforma, que no identifica a nadie (D37). Los criterios de la asociación para votar están en el doc 03 |
 | Privacidad | Niveles público / socios / Junta; minimización por defecto |
 
 ## Registro de decisiones (23/11/2026)
 | # | Decisión | Motivo |
 |---|---|---|
 | D1 | Open source y reutilizable por cualquier asociación, integrable con su sistema | Misión de la asociación |
-| D2 | Propuestas y votación ciudadana **dentro** de la plataforma, junto con las decisiones de Junta | Un único punto de transparencia |
+| D2 | ~~Propuestas y votación ciudadana **dentro** de la plataforma, junto con las decisiones de Junta~~ **Sustituida por D37** (02/12/2026) | ~~Un único punto de transparencia~~ |
 | D3 | La plataforma **no** es el libro contable oficial; solo publica lo que sale del sistema contable | Reducir superficie de ataque |
 | D4 | La plataforma pública **no tiene credenciales** del ERP: un agente privado empuja lotes firmados (push, no pull) | Si comprometen la parte pública, no hay nada privado que robar ni camino hacia la contabilidad |
 | D5 | Publicación **diaria** de asientos contabilizados, con desfase configurable (p. ej. D+3); correcciones como asientos nuevos, nunca ediciones | Máxima transparencia sin fricción |
@@ -79,6 +79,13 @@ Una plataforma open source y autoalojable que cualquier asociación pueda conect
 |---|---|---|
 | D36 | Completa D27 y D29, y resuelve #14. **Las épicas y lo que lleva el flujo no son candidatas.** El triaje de `revisar-backlog` lee de cada issue su épica y sus hijas (`parent` y `subIssues` de `gh issue list`) y saca las épicas en un bloque de una línea con sus hijas abiertas y cerradas; sus hijas siguen en su propia prioridad, juntas bajo su épica. Avisa si una épica tiene todas sus hijas cerradas o ninguna, si una hija tiene más prioridad que su épica, y si una hija abierta cuelga de una épica cerrada o de una issue sin la etiqueta `épica`. La lista de hijas de una épica no cuenta como taponamiento. Las issues con alguna etiqueta `flow:*`, incluidas las **épicas de release** del flujo (sin prioridad, con las hijas en casillas del cuerpo), van en un bloque aparte y no se tocan a mano (D30). `cerrar-sesion`, al abrir una issue, la enlaza a su épica si va en una y sube la prioridad de la épica si hace falta; al cerrar la última hija de una épica, la cierra solo si se cumple su «Se cierra cuando», y si no, su último comentario dice qué espera | La sesión elige entre trabajo de verdad: una épica dice qué falta para un objetivo, pero no es una tarea, y lo que lleva el flujo ya tiene quien lo haga. Una épica se cierra cuando se cumple su objetivo, no cuando se queda sin hijas: #7 esperaba a que la Junta viera la página (P-012). Descartado: cerrar la épica en cuanto se cierra su última hija; una consulta GraphQL aparte, porque `gh issue list` ya trae la relación; proponer como candidatas las issues del flujo |
 
+## Decisiones de 02/12/2026
+
+| # | Decisión | Motivo |
+|---|---|---|
+| D37 | Sustituye a D2 y limita D7. **En esta plataforma no se vota ni se acuerda: solo se publica.** Las votaciones y los acuerdos de la Junta y de la Asamblea se hacen en la plataforma [`votaciones`](https://github.com/asociacionmycelium/votaciones), un proyecto con identidad propia (su D1), y transparencia publica lo que esa plataforma le entregue. El contrato de datos entre las dos se decide con el primer acuerdo real ([votaciones#7](https://github.com/asociacionmycelium/votaciones/issues/7)). La votación ciudadana de propuestas tampoco se hace aquí: dónde se hará está por decidir, porque `votaciones` la deja fuera de su alcance inicial; D8 y D10–D12 siguen siendo los criterios de la asociación para cuando la haya, esté donde esté. **El voto de cada cargo no se publica** hasta que haya un análisis propio de su base jurídica (apartado 7 de [`documentos/analisis/votacion-electronica-y-actas.md`](https://github.com/asociacionmycelium/documentos/blob/main/analisis/votacion-electronica-y-actas.md); P-006 y P-014). Tampoco quién se apartó por conflicto de interés ni un recuento que deje deducir el voto de cada uno, como una unanimidad en un órgano de tres. Detalle en el doc 04 | Transparencia es una web estática que solo publica datos: no identifica a nadie ni recibe nada. Votar exige identidad, escritura y claves, y juntarlas le quitaría esa garantía, la misma que D4 protege frente a la contabilidad. El análisis de la votación electrónica deja sin analizar la base para publicar el voto de cada cargo fuera de la asociación, y una vez publicado no se puede retirar. Descartado: mantener aquí la votación ciudadana, que obligaría a la web pública a identificar a quien vota |
+
 ## Propuestas de Claude pendientes de confirmar
+Son para la votación ciudadana, donde se haga (D37).
 - Voto **no vinculable** a la persona incluso para la propia entidad (credenciales anónimas con nullifier por votación), manteniendo un seudónimo estable para proponer y comentar. Ver doc 04.
 - Resultados de votación **desglosados por nivel de verificación**.

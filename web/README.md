@@ -63,9 +63,9 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 | Estado del registro | `ESTADO` en `genera.py`, lo único escrito a mano | Constituida; inscripción en trámite |
 | A la vista de todos | `manifiesto.md` y `git log` de `documentos` | Real: últimos cambios con fecha, qué cambió y firma, comprobada contra `firmantes`; sin autor |
 | Cuentas | ERP (D25) | Vacía; hueco #2 |
-| Decisiones: acuerdos | Por decidir (P-006) | Vacía; hueco #4 |
+| Decisiones: acuerdos | `votaciones` (D37); qué se publica, P-006 | Vacía; hueco #4 |
 | Decisiones: asuntos abiertos | `documentos/junta/pendientes.md` | Real. Si pasan al ERP, se decide en #4 |
-| Propuestas | Identidad y voto (docs 03 y 04) | Vacía; hueco #5 |
+| Propuestas | Lo que entregue la plataforma donde se vote (D37, doc 04) | Vacía; hueco #5 |
 | Datos | Lotes del ERP | Vacía; hueco #3 |
 | Una invitación | `manifiesto.md` | Real; el correo de contacto lo valida la Junta (P-012) |
 | Red de filamentos | Sin lotes: un filamento por seta, sembrado con el nombre, que se afina y se apaga hacia abajo | Con lotes, la huella del último (#2) |

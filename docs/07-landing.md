@@ -67,9 +67,9 @@ Qué enseña hoy la página de [`web/`](../web/README.md). Decidido con la Presi
 | Estado del registro | Constituida el 9/11/2026; inscripción en trámite | `ESTADO` en `web/genera.py`, lo único escrito a mano | — | — |
 | A la vista de todos | Texto del manifiesto y últimos cambios de `documentos`: fecha, qué cambió, firma verificada. Sin autor | `manifiesto.md`, `git log` | — | Dar cuenta |
 | Cuentas | Nada: no hay cuenta bancaria. La sección lo dice | ERP (D25) | #2 | — |
-| Decisiones: acuerdos | Nada: la Junta no ha publicado acuerdos | Por decidir | #4 | Qué se publica de cada reunión (P-006) |
+| Decisiones: acuerdos | Nada: la Junta no ha publicado acuerdos | `votaciones` (D37) | #4 | Qué se publica de cada reunión (P-006) |
 | Decisiones: asuntos abiertos | Id, primera frase y estado de cada asunto | `documentos/junta/pendientes.md` (si pasa al ERP, se decide en #4) | — | Que salgan en la página |
-| Propuestas | Nada: falta identidad y voto. La sección lo dice | Docs 03 y 04 | #5 | — |
+| Propuestas | Nada: no hay dónde votar. La sección lo dice | La plataforma donde se vote (D37, doc 04) | #5 | — |
 | Datos | Nada que descargar | Lotes del ERP | #3 | — |
 | Una invitación | Texto del manifiesto y el correo `administracion@asociacionmycelium.org` | `manifiesto.md` | — | Validar el correo («Posible», arriba) |
 | Pie | Enlaces, licencias e «Información general (por escribir)» | D18 | — | Información general voluntaria sin domicilio |
