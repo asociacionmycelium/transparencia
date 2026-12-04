@@ -32,7 +32,7 @@ Una plataforma open source y autoalojable que cualquier asociación pueda conect
 | D5 | Publicación **diaria** de asientos contabilizados, con desfase configurable (p. ej. D+3); correcciones como asientos nuevos, nunca ediciones | Máxima transparencia sin fricción |
 | D6 | Una **instancia por entidad** (no multi-tenant). Primero autoalojable; después, servicio gestionado por Mycelium "en preparación", priorizado según demanda | Simplicidad, aislamiento, portabilidad |
 | D7 | Se publica **todo**, incluido lo trivial o burocrático. Numeración correlativa de acuerdos y asientos para que cualquier hueco sea detectable | No ser opacos |
-| D8 | Votación ciudadana abierta desde los **14 años**; requisito: identificación única | Edad de consentimiento RGPD en España (art. 7 LOPDGDD) sin gestionar consentimiento parental |
+| D8 | Votación ciudadana abierta desde los **14 años**; requisito: identificación única | Desde los 14 años se puede consentir el tratamiento de los propios datos cuando la base jurídica es el consentimiento (art. 7 LOPDGDD), sin gestionar el de los padres. Fuente en el [doc 05](05-privacidad-y-legal.md#fuentes) |
 | D9 | Lanzamiento inicial en **España** | Empezar donde se conoce el marco |
 | D10 | Identidad: registro tradicional para participar; verificación aparte, propia, para votar. Orden: DNIe por chip NFC → certificado digital → enlace "pide ayuda a alguien que pague con el móvil" → KYC comercial foto + selfie | Ver doc 03 |
 | D11 | Mayores de 70 (DNI permanente sin NFC) fuera del público inicial; el proyecto solo vive en internet por costes | Se buscará otra vía cuando haya medios |
