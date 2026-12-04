@@ -36,7 +36,7 @@ Comprobado el 25/11/2026 en el código de cada rama de [odoo/odoo](https://githu
 - **Extractos bancarios**: Norma 43 (`l10n_es_account_statement_import_n43`) y CAMT.053 (`account_statement_import_camt`); conciliación con `account_reconcile_oca`. Los tres en 19.0.
 - **Informes y ejercicios**: `account_financial_report` y `account_fiscal_year`. AEAT: `l10n_es_aeat`, modelos 303 y 347.
 - **Socios y cuotas**: Odoo quitó `membership` del núcleo en 19.0 y lo mantiene OCA (`vertical-association`). Sin portar a 19.0 todavía: `membership_extension`, la cuota de alta y las bajas.
-- **Veri\*Factu**: `l10n_es_edi_verifactu` está en el núcleo Community. Si aplica a la asociación: **NO VERIFICADO**.
+- **Veri\*Factu**: `l10n_es_edi_verifactu` está en el núcleo Community (19.0, LGPL-3). Aplica solo a lo que la asociación facture con un sistema informático por operaciones con rentas sujetas y no exentas del Impuesto sobre Sociedades (art. 3.1.a del RD 1007/2023). Lo que no se factura, como las cuotas exentas de IVA, queda fuera (DGT V5929-26). Hoy no hay nada que facturar. Plazo de adaptación: 24 meses desde el 06/10/2026, según la redacción que dio el Real Decreto-ley 43/2026, pendiente de convalidación a 04/12/2026. Si no se convalida, qué plazo queda: **NO VERIFICADO**.
 
 Por qué 19.0:
 - **20.0**: OCA l10n-spain tiene 2 módulos en esa rama. No se puede usar todavía.
@@ -62,7 +62,7 @@ Descartados:
 
 ## Despliegue
 - Una instancia por entidad, autoalojable.
-- Servicio gestionado por Mycelium en el futuro = Mycelium opera N instancias aisladas. Implica ser encargado del tratamiento (art. 28 RGPD) de cada entidad.
+- Servicio gestionado por Mycelium en el futuro = Mycelium opera N instancias aisladas. Implica ser encargado del tratamiento de cada entidad (arts. 4.8 y 28 RGPD; detalle en el [doc 05](05-privacidad-y-legal.md#servicio-gestionado-futuro)).
 
 ## Hosting de la página publicable (decidido el 27/11/2026, D32–D35)
 Hoy lo único que se publica es la página de [`web/`](../web/README.md) (D28): HTML y CSS estáticos, sin JavaScript propio ni datos de nadie. El hosting de la plataforma con datos sigue pendiente (abajo).
@@ -81,3 +81,11 @@ Hoy lo único que se publica es la página de [`web/`](../web/README.md) (D28): 
 
 ## Pendiente
 De la plataforma con datos (agente publicador y plataforma pública): stack, dónde se aloja, formato exacto de lotes y API. Se decide cuando estén cerrados el alcance de la v1 y el diseño RGPD del log (doc 05).
+
+## Fuentes
+Cotejadas el 04/12/2026 en el texto consolidado vigente.
+- [Real Decreto 1007/2023](https://www.boe.es/buscar/act.php?id=BOE-A-2023-24840) (Veri\*Factu): arts. 1 y 3.1.a y disposición final cuarta. Versión consolidada del 25/11/2026.
+- [Real Decreto-ley 43/2026](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-24701), disposición final primera: el plazo pasa a ser el de la letra b) de la disposición final cuarta del [Real Decreto 238/2026](https://www.boe.es/buscar/act.php?id=BOE-A-2026-7295), que se cuenta desde la [Orden HAC/1028/2026](https://www.boe.es/buscar/act.php?id=BOE-A-2026-20587), en vigor el 06/10/2026.
+- [Ley 27/2014](https://www.boe.es/buscar/act.php?id=BOE-A-2014-12328), del Impuesto sobre Sociedades: arts. 9.3.a y 110. Versión consolidada del 23/11/2026.
+- Consulta vinculante de la DGT [V5929-26](https://petete.tributos.hacienda.gob.es/consultas/?num_consulta=V5929-26), de 26/10/2026.
+- [RGPD](https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32016R0679): arts. 4.8 y 28. Sin actos modificativos a 04/12/2026.
