@@ -19,7 +19,7 @@ ejemplo, y llega a esta página cuando haya datos de verdad (issues #2 a #5).
 
 Las firmas de documentos se comprueban contra las claves de web/firmantes, y el
 guion se para si una fuente cambia de forma, si una seta se queda sin filamento
-o si un hueco (class="hueco") pierde hidden, si la página lleva algo que la CSP de web/cabeceras bloquearía o si web/cabeceras no lleva exactamente las cabeceras de CABECERAS: mejor no publicar que publicar algo roto.
+o si un hueco (class="hueco") pierde hidden, si el texto escrito a mano de una página promete el voto de cada cargo o quién se apartó (D37), si la página lleva algo que la CSP de web/cabeceras bloquearía o si web/cabeceras no lleva exactamente las cabeceras de CABECERAS: mejor no publicar que publicar algo roto.
 
 La página no lleva JavaScript: lo que haya que calcular se calcula aquí.
 
@@ -907,6 +907,21 @@ def comprobar_huecos(html):
         para(f"hay un hueco a la vista (class=\"hueco\" sin hidden) en la línea {linea} de la página generada: {etiqueta}")
 
 
+# D37: ni el voto de cada cargo ni quién se apartó por conflicto de interés se publican (#51).
+PROMESA_VOTO = re.compile(r"vot\w*\s+(?:de\s+)?cada\s+cargo|se\s+apart[oó]", re.I)
+BLOQUE_G = re.compile(r"<!--G:([\w-]+)-->.*?<!--/G:\1-->", re.S)
+
+
+def comprobar_votos(html, ruta):
+    """Para si el texto escrito a mano de la página promete el voto de cada cargo o quién se apartó (D37, #51).
+
+    Solo mira lo que queda fuera de los bloques G: estos traen textos de documentos, que pueden nombrarlo para contarlo.
+    """
+    m = PROMESA_VOTO.search(BLOQUE_G.sub("", html))
+    if m:
+        para(f"{ruta.name} dice «{m.group(0)}», y la página no publica el voto de cada cargo ni quién se apartó (D37): cambia ese texto de la plantilla")
+
+
 # ---------- Cabeceras y CSP ----------
 
 def comprobar_cabeceras():
@@ -1053,8 +1068,9 @@ def main():
     html = rellenar(PAGINA, bloques)
     html_privacidad = rellenar(PRIVACIDAD, bloques_privacidad)
     css = css_con_red(ESTILO.read_text(encoding="utf-8"), reglas_red)
-    for h in (html, html_privacidad):
+    for h, ruta in ((html, PAGINA), (html_privacidad, PRIVACIDAD)):
         comprobar_huecos(h)
+        comprobar_votos(h, ruta)
         cumple_csp(h, css)
     escribe_tarjeta(png, crudo)
     PAGINA.write_text(html, encoding="utf-8")
