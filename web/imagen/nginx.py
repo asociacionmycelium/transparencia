@@ -11,6 +11,13 @@ web/cabeceras es la única fuente de las cabeceras, en formato `_headers`: una r
 - La marca `{NONCE}` se cambia por `$request_id`: 128 bits aleatorios en cada petición. El nonce
   es para el script de detección de bots que inyecta Cloudflare; la página no lleva JavaScript.
 
+Código y contenido van aparte (D38, #54). La imagen trae el código en /srv/pagina (`estilo.css`,
+`favicon.svg` y `fuentes/`). Lo que genera.py escribe con documentos (`index.html`,
+`privacidad.html` y `tarjeta.png`) lo deja el despliegue, de solo lectura, en /srv/contenido, y
+cada una de esas rutas tiene su `location =` con `root /srv/contenido`. Esas locations no ponen
+ningún `add_header`, así que heredan las del nivel `server`: las mismas que reciben hoy. Sin
+contenido montado, `GET /` da 404 y el pod no queda listo; no hay página de reserva.
+
 Los logs no guardan la IP de quien visita (#25): ni `X-Forwarded-For`, ni `CF-Connecting-IP`, ni
 `User-Agent`, ni `Referer`, ni la query. Tampoco hay `real_ip`, así que `$remote_addr` es el del
 túnel y no el de la persona.
@@ -26,6 +33,9 @@ import sys
 
 AQUI = pathlib.Path(__file__).resolve().parent
 RAIZ = "/srv/pagina"
+CONTENIDO = "/srv/contenido"
+# Lo que genera.py escribe con documentos (D38): se sirve desde CONTENIDO y no desde RAIZ.
+RUTAS_CONTENIDO = ("/index.html", "/privacidad.html", "/tarjeta.png")
 MARCA_NONCE = "{NONCE}"
 
 
@@ -114,6 +124,12 @@ def generar(bloques):
             f"{add_headers(heredadas + cabeceras, ' ' * 12)}"
             f"        }}\n"
         )
+    contenido = "".join(
+        f"        location = {ruta} {{\n"
+        f"            root {CONTENIDO};\n"
+        f"        }}\n"
+        for ruta in RUTAS_CONTENIDO
+    )
     return f"""\
 # GENERADO por web/imagen/nginx.py desde web/cabeceras. No se edita a mano.
 worker_processes auto;
@@ -163,7 +179,14 @@ http {{
         location / {{
             try_files $uri $uri/ =404;
         }}
-{locations}    }}
+
+        # Contenido (D38): lo deja el despliegue en {CONTENIDO}. Sin add_header propio, así que
+        # heredan las cabeceras de /* del nivel server. Sin contenido montado, GET / da 404.
+        location = / {{
+            root {CONTENIDO};
+            try_files /index.html =404;
+        }}
+{contenido}{locations}    }}
 }}
 """
 
