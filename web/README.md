@@ -8,22 +8,26 @@ La maqueta de [`demo/`](../demo/README.md) es la guía de diseño y no se toca (
 
 ```
 python3 web/genera.py
-python3 -m http.server 8765 --directory web/publico
+python3 -m http.server 8765 --directory web/contenido
 ```
 
 y abrir `http://127.0.0.1:8765/`. El generador lee el repositorio `documentos` del directorio de al lado (o el de `MYCELIUM_DOCUMENTOS`), usa solo la biblioteca estándar y se puede repetir: con las mismas fuentes, la página sale igual.
 
+`genera.py` escribe la página (`index.html`, `privacidad.html` y `tarjeta.png`) en `web/contenido/`, que no se versiona, o en el directorio que le pases con `--salida`. En `web/publico/` deja la plantilla con las marcas `<!--G:…-->` vacías y el tramo de la red de `estilo.css`, que es código. Por eso `main` no cambia cuando cambia `documentos`.
+
+Para ver qué cambiaría sin publicar nada: `python3 -B web/contenido.py genera`. Genera en `web/contenido/` con el código de esta copia y dice qué ficheros cambian respecto a lo que había.
+
 ## Comprobar que está al día
 
-La página versionada tiene que ser la que sale de las fuentes. Para comprobarlo:
+Lo versionado en `web/publico/` tiene que ser lo que deja `genera.py`: la plantilla con las marcas vacías y el tramo de la red de `estilo.css`. Para comprobarlo:
 
 ```
 python3 -B web/genera.py && git diff --exit-code -- web/publico
 ```
 
-Si sale una diferencia, es que alguien ha tocado a mano lo que hay entre `<!--G:…-->` o que `documentos` ha cambiado y falta regenerar: se regenera y se sube. Si el generador se para, lo dice el mensaje: una fuente que ha cambiado de forma, una seta sin filamento, un hueco a la vista, algo que la CSP bloquearía o unas cabeceras que no son las de `cabeceras`.
+Si sale una diferencia, es que alguien ha tocado a mano la plantilla o que `genera.py` ha cambiado y falta subir el resultado. Un cambio en `documentos` no la mueve: eso es contenido y sigue su propio canal (ver «Regeneración»). Si el generador se para, lo dice el mensaje: una fuente que ha cambiado de forma, una seta sin filamento, un hueco a la vista, algo que la CSP bloquearía o unas cabeceras que no son las de `cabeceras`.
 
-GitHub lo hace con el workflow `pagina` (`.github/workflows/pagina.yml`) en cada push y pull request, una vez al día a las 06:17 UTC y cuando se lanza a mano desde Actions. Saca `transparencia` y `documentos` uno al lado del otro, regenera con `MYCELIUM_DOCUMENTOS` apuntando a `documentos` y falla si `web/publico` cambia. La ejecución diaria es la que avisa cuando `documentos` avanza y nadie ha regenerado. Regenerar y subir solo lo que cambia en `documentos` lo hace el workflow `regenera`: ver «Regeneración».
+GitHub lo hace con el workflow `pagina` (`.github/workflows/pagina.yml`) en cada push y pull request, una vez al día a las 06:17 UTC y cuando se lanza a mano desde Actions. Saca `transparencia` y `documentos` uno al lado del otro, genera con `MYCELIUM_DOCUMENTOS` apuntando a `documentos` y falla si `web/publico` cambia. El autofix de la rama hace lo mismo.
 
 Las firmas se comprueban contra `firmantes`, no contra la configuración de git de cada máquina. `genera.py` se la pasa a git solo para esa llamada (`-c gpg.ssh.allowedSignersFile=`), sin tocar la configuración global, y por eso la página sale igual aquí y en GitHub.
 
@@ -34,29 +38,36 @@ Las firmas se comprueban contra `firmantes`, no contra la configuración de git 
 1. Coge su clave pública de firma, la línea de su `.pub`, y quítale el comentario del final, que suele ser un correo o el nombre de una máquina. Quedan el tipo y la clave.
 2. Añade al final de `firmantes` la línea `documentos namespaces="git" <tipo> <clave>`.
 3. Comprueba que es la suya: la huella de `ssh-keygen -lf <su .pub>` tiene que ser la que da `git -C ../documentos log --format=%GK` en sus commits.
-4. Regenera la página: sus cambios pasan de «No comprobada» a «Verificada». Sube los dos ficheros juntos.
+4. Sube el cambio de `firmantes`. `firmantes` va en el código: la clave nueva llega a la puerta de firmas con la siguiente release, y desde entonces sus cambios pasan de «No comprobada» a «Verificada».
 
-Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconocer una clave, se borra su línea y se regenera.
+Hasta entonces, sus cambios salen como «No comprobada».
+
+Una clave no se borra nunca. Para dejar de reconocerla se añade a su línea `valid-before="AAAAMMDD"`, con la fecha de la retirada (`documentos namespaces="git" valid-before="AAAAMMDD" <tipo> <clave>`). git comprueba la firma con la fecha del commit, así que los cambios anteriores siguen saliendo «Verificada». Si se borrara la línea, la puerta de firmas pararía el contenido por todos los commits antiguos de esa clave.
+
+**Límite.** Si una clave se compromete, `valid-before` no basta: la fecha del commit la pone quien firma, y quien tenga la clave puede firmar con una fecha anterior a la retirada.
 
 ## Qué hay aquí
 
 | Fichero | Qué es |
 |---|---|
-| `genera.py` | Lee las fuentes y escribe lo que hay entre `<!--G:…-->` en `publico/index.html` |
-| `regenera.py` | Regenera la página y, si cambia, la sube a `main` en un commit que firma GitHub. Lo lanza el workflow `regenera` (ver «Regeneración») |
+| `genera.py` | Lee las fuentes y escribe la página (lo que hay entre `<!--G:…-->`) en `contenido/`, o en `--salida`. En `publico/` deja la plantilla con las marcas vacías |
+| `contenido.py` | La lógica del canal de contenido (D38): genera con la versión de un entorno, pasa la puerta de firmas y lee y escribe el overlay. Sin argumentos de versión, es el modo local de «qué cambiaría». Lo lanzan los workflows `contenido`, `release-qa` y `release-prod` (ver «Regeneración») |
+| `contenido/` | Lo que escribe `genera.py`: `index.html`, `privacidad.html` y `tarjeta.png`. No se versiona |
 | `cabeceras` | Las cabeceras HTTP de la página, en formato `_headers`. El servidor de la imagen (#15) las toma de aquí. No se despliega |
 | `firmantes` | Las claves públicas con las que se firman los cambios de `documentos` (formato `allowed_signers` de ssh-keygen). Un cambio sale como «Verificada» solo si lo firma una de ellas, en cualquier máquina. No se despliega |
-| `publico/` | Lo que se sirve o despliega, tal cual. Nada más |
-| `publico/index.html` | La página. Sin JavaScript (D26) |
-| `publico/privacidad.html` | La página de privacidad (#26). Su texto, entre `<!--G:privacidad-->`, sale de `documentos/privacidad.md`; el pie es el mismo de `index.html` |
+| `publico/` | El código que se sirve, tal cual: plantillas, estilo, icono y fuentes. El contenido no está aquí |
+| `publico/index.html` | La plantilla de la página, con las marcas `<!--G:…-->` vacías. Sin JavaScript (D26) |
+| `publico/privacidad.html` | La plantilla de la página de privacidad (#26). Su texto, entre `<!--G:privacidad-->`, sale de `documentos/privacidad.md`; el pie es el mismo de `index.html` |
 | `publico/estilo.css` | Todo el aspecto. Solo lo que usa la página; el resto está en `demo/estilo.css`. El final, entre `/*G:red*/` y `/*/G:red*/`, lo escribe `genera.py`: el tramo del scroll en el que crece cada trazo de la red |
 | `publico/favicon.svg` | El icono de la pestaña: una seta como las de la cabecera, tierra sobre albero. Escrito a mano |
-| `publico/tarjeta.png` | La imagen de la tarjeta al compartir (Open Graph), de 1200×630. La dibuja `genera.py` con el color de la superficie, las setas y el arranque de la red de `publico/estilo.css` y la propia página, y la marca de `marca.json` (#48). No se edita a mano |
+| `contenido/tarjeta.png` | La imagen de la tarjeta al compartir (Open Graph), de 1200×630. La dibuja `genera.py` con el color de la superficie, las setas y el arranque de la red de `publico/estilo.css` y la propia página, y la marca de `marca.json` (#48). No se edita a mano ni se versiona |
 | `publico/fuentes/` | Atkinson Hyperlegible Next para el texto (subconjunto latino de Fontsource) y Recursive Casual y Recursive Mono Casual para la marca y las huellas (D39), todas con licencia SIL OFL 1.1, servidas desde aquí: la página no pide nada a terceros |
 | `marca.json` | La marca, en polígonos ya aplanados: «Asociación Mycelium» y la hifa que sale de la «y». La lee `genera.py` para la tarjeta. No se edita a mano |
 | `marca.py` | Escribe `marca.json` desde la misma fuente que `fuentes.py`. Es una herramienta para cuando cambie la marca: necesita fontTools, y ni `genera.py` ni la imagen la usan |
 | `fuentes.py` | Recorta las dos de Recursive desde la fuente de google/fonts fijada por commit. Es una herramienta para cuando cambien las fuentes: necesita fontTools, y ni `genera.py` ni la imagen la usan |
-| `imagen/` | La imagen que sirve `publico/` con nginx (#15): `Dockerfile`, `nginx.py`, que escribe la configuración de nginx desde `cabeceras`, y `comprueba.py`, que mira las cabeceras de lo que se sirve. Ver «Imagen» |
+| `imagen/` | Las imágenes. La de código sirve `publico/` con nginx (#15): `Dockerfile`, `nginx.py`, que escribe la configuración de nginx desde `cabeceras`, y `comprueba.py`, que mira las cabeceras de lo que se sirve. Ver «Imagen» |
+| `imagen/Dockerfile.contenido` | La imagen de contenido (D38): solo `FROM` y `COPY`, con los tres ficheros en `/contenido/` |
+| `imagen/contenido.sh` | Prueba y publica la imagen de contenido. Dos modos: `--solo-prueba`, antes de entrar en GHCR, y `--publica`, con la sesión abierta |
 
 ## De dónde sale cada sección
 
@@ -99,7 +110,9 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 uv run pytest
 ```
 
-Usan fuentes de ejemplo propias (`tests/fuentes/`), sin el repositorio `documentos`, y escriben sobre una copia de `publico/` en un directorio temporal: aquí no tocan nada. Si un test escribe en el `publico/` de aquí, la batería falla al terminar y dice qué ficheros han cambiado. Comprueban que cada seta tiene su brote y que la red para si falta uno, que ninguna rama empieza a crecer antes de que su madre llegue, que con la misma semilla la red sale igual y que con las mismas fuentes la página no cambia al regenerar.
+Usan fuentes de ejemplo propias (`tests/fuentes/`), sin el repositorio `documentos`, y escriben sobre una copia de `publico/` en un directorio temporal: aquí no tocan nada. La página generada se lee de la copia del contenido, no de `publico/`. Si un test escribe en el `publico/` de aquí, la batería falla al terminar y dice qué ficheros han cambiado. Comprueban que cada seta tiene su brote y que la red para si falta uno, que ninguna rama empieza a crecer antes de que su madre llegue, que con la misma semilla la red sale igual y que con las mismas fuentes la página no cambia al regenerar.
+
+`tests/test_contenido.py` prueba `contenido.py` (la puerta de firmas con un `documentos` de prueba firmado con una clave temporal, `valid-before`, la etiqueta, «sin cambios», `lee` y `escribe`) y que `contenido.sh --solo-prueba` se niega con una sesión de GHCR abierta. `tests/test_imagen.py` prueba la configuración de nginx, que las dos imágenes comparten base y `comprueba.py --contenido`.
 
 `uv run pytest` corre también `tests/test_triaje.py`, que prueba el triaje de la skill `revisar-backlog` (D36) sin llamar a `gh` y sin usar `tests/fuentes/` ni `publico/`: si falla, el fallo está en `.claude/skills/revisar-backlog/scripts/triaje.py`, no en `web/`.
 
@@ -126,18 +139,21 @@ Con `<meta http-equiv>` en la página se perdería casi todo: HSTS no vale en un
 
 ## Regeneración
 
-El workflow `regenera` (`.github/workflows/regenera.yml`) se ejecuta una vez al día a las 05:23 UTC y cuando se lanza a mano desde Actions. Saca `main` y `documentos` y lanza `regenera.py`, que:
+Lo que sale de `documentos` (D38) no pasa por `main` ni por una release: lo publica el workflow `contenido` (`.github/workflows/contenido.yml`) en su propia imagen, `ghcr.io/asociacionmycelium/transparencia-contenido`. Se ejecuta cada 30 minutos y a mano desde Actions, para QA y para prod, uno detrás de otro. Para cada entorno:
 
-1. Regenera la página con `genera.py`. Si no cambia nada, dice `nada que regenerar` y acaba.
-2. Se para si un cambio de `documentos` que la página daba por «Verificada» deja de serlo: es que falta su clave en `firmantes`.
-3. Prepara el commit sin mover ninguna rama y lo pasa por `scripts/guardia.sh`. Lo que sube el token del workflow no lanza otros workflows, así que después no pasaría ninguna guardia.
-4. Lo sube a `main` con la API de GitHub, que lo firma (D23). Si `main` ha cambiado mientras tanto, no sube nada y lo intenta la pasada siguiente.
+1. Lee del repositorio GitOps la versión de código que corre allí.
+2. Genera la página con la plantilla y el `genera.py` de esa etiqueta, nunca con los de `main`, y con `documentos` en su último commit.
+3. Pasa la puerta de firmas: todos los commits de `documentos` que tocan lo que lee la página, y los que enseña la tabla de cambios, tienen que estar firmados por una clave de `firmantes` (los de esa etiqueta). Si alguno no lo está, se para, dice cuáles (los 7 primeros caracteres) y no publica nada.
+4. Si el overlay ya declara ese contenido, acaba sin hacer nada.
+5. Lo prueba como `imagen`: nginx de esa versión en solo lectura y uid 101, con el contenido montado como en el clúster, `comprueba.py` y los tests de la versión.
+6. Entra en GHCR, publica `transparencia-contenido:<versión>-doc<7 del commit de documentos>` sin atestaciones (D34) y sale. Las etiquetas OCI dicen la versión de código y el commit de `documentos`. Una etiqueta ya publicada no se mueve.
+7. Escribe el digest en el overlay del entorno. Si no encuentra la entrada de la imagen de contenido, falla en rojo: no sale en verde sin desplegar.
 
-Por la misma razón, ese commit tampoco construye la imagen: cuando `regenera.py` ha subido un commit, `regenera` lanza después el workflow `imagen` sobre `main` por `workflow_dispatch` (ver «Imagen»). Si no puede consultar `imagen.yml`, porque se ha borrado o renombrado o porque falla la consulta a la API de GitHub (un fallo de la API o un token sin permiso), deja un aviso en la ejecución y no se construye ninguna imagen. El aviso dice lo mismo en todos los casos: el workflow no guarda el error de la consulta. Va por un cron diario y no por `repository_dispatch` desde `documentos`, para que `documentos` no guarde ninguna credencial con permiso de escritura aquí: un cambio puede tardar hasta un día en llegar a `main`.
+El código de la versión (`genera.py` y sus tests) corre antes de entrar en GHCR y sin la llave del GitOps. Nada de lo que imprime el workflow dice el repositorio GitOps. No comparte grupo de concurrencia con `release-qa` ni `release-prod`; si el push choca con otro commit, se trae, se rebasa y se reintenta una vez antes de fallar.
 
-Para ver qué cambiaría sin subir nada: `python3 -B web/regenera.py --sin-publicar`.
+Un cambio firmado en `documentos` llega así a QA y a prod en media hora, con la plantilla de la versión de cada entorno. Los tests y el modo local (`python3 -B web/contenido.py genera`) están en «Generarla y verla».
 
-La imagen nueva no se despliega sola. Un cambio de `documentos` llega a QA con la siguiente release, cuando se lanza a mano `release-qa` con la versión `vX.Y.Z`, que crea la etiqueta en ese commit de `main` (ver «Llevar a QA»), y a prod cuando se lanza a mano `release-prod` para esa versión, con la comprobación de QA en verde (ver «Llevar a prod»).
+Esto aplica desde la `v0.4.0`. Las versiones anteriores llevan las páginas dentro de la imagen de código, y `contenido` no publica nada para ellas.
 
 ## Pendiente de P-012
 
@@ -150,11 +166,15 @@ La página ya se publica en el dominio (#15). Quedan, a la espera de la Junta (P
 La página de privacidad (#26) ya está: la meta `robots` se queda hasta que la Junta haya visto el texto, que es suyo (P-012).
 
 ## Imagen
-La página se sirve desde una imagen propia, `ghcr.io/asociacionmycelium/transparencia-web` (D32, #15): nginx sin privilegios con `publico/` dentro y nada más. Ni `genera.py`, ni `firmantes`, ni este README entran en ella.
+La página se sirve desde una imagen propia, `ghcr.io/asociacionmycelium/transparencia-web` (D32, #15): nginx sin privilegios con las cabeceras, `estilo.css`, `favicon.svg` y `fuentes/`. Sirve `/`, `/index.html`, `/privacidad.html` y `/tarjeta.png` desde `/srv/contenido`, que monta el despliegue de solo lectura. Ni las páginas, ni `genera.py`, ni `firmantes`, ni este README entran en ella.
 
-**Cómo se construye.** `imagen/Dockerfile`, con `web/` como contexto. La primera etapa ejecuta `imagen/nginx.py`, que lee `cabeceras` y escribe `nginx.conf`. La segunda copia esa configuración y `publico/` sobre `nginx-unprivileged`, fijada por digest. Dependabot mantiene al día los digests de las dos imágenes base. La etapa final no tiene `RUN`, así que la variante arm64 sale sin emulación.
+La imagen de contenido, `ghcr.io/asociacionmycelium/transparencia-contenido`, lleva los tres ficheros de la página en `/contenido/`, con la misma base nginx (mismo digest) que la de código: trae `cp`, que usa el `initContainer` del despliegue para dejarlos en el directorio que sirve nginx. Su `Dockerfile.contenido` solo tiene `FROM` y `COPY`. La publica el workflow `contenido` y las releases (ver «Regeneración»).
 
-**El contrato con el clúster.** Escucha en el 8080 y corre como uid 101. Con la raíz de solo lectura escribe solo en `/tmp` (pid y temporales de nginx). `GET /` devuelve 200, y es lo que miran las sondas. Lleva `linux/amd64` y `linux/arm64`. Si algo de esto cambia, cambian a la vez los manifiestos del despliegue.
+Esto aplica desde la `v0.4.0`. Las versiones anteriores llevan las páginas dentro de la imagen de código, y `contenido` no publica nada para ellas.
+
+**Cómo se construye.** `imagen/Dockerfile`, con `web/` como contexto. La primera etapa ejecuta `imagen/nginx.py`, que lee `cabeceras` y escribe `nginx.conf`. La segunda copia esa configuración y el código de `publico/` sobre `nginx-unprivileged`, fijada por digest. Dependabot mantiene al día los digests de las dos imágenes base. La etapa final no tiene `RUN`, así que la variante arm64 sale sin emulación.
+
+**El contrato con el clúster.** Escucha en el 8080 y corre como uid 101. Con la raíz de solo lectura escribe solo en `/tmp` (pid y temporales de nginx). El contenido se monta de solo lectura en `/srv/contenido`. Sin él, `GET /` da 404 y las sondas no dejan el pod listo: no hay página de reserva. `GET /` devuelve 200 con el contenido montado, y es lo que miran las sondas. Lleva `linux/amd64` y `linux/arm64`. Si algo de esto cambia, cambian a la vez los manifiestos del despliegue.
 
 **Las cabeceras salen de `cabeceras`.** `nginx.py` traduce el bloque `/*` al nivel del servidor, con `always`, para que un 404 también lleve la CSP. `/fuentes/*` pasa a `location /fuentes/`, donde se repiten las de `/*`: en nginx, un `add_header` dentro de una location anula los heredados. La marca `{NONCE}` pasa a ser `$request_id`, 128 bits aleatorios por petición. Si `cabeceras` no trae la CSP con el nonce, HSTS, `Referrer-Policy` y `nosniff`, o trae una ruta que no sabe traducir, se para y no se construye nada.
 
@@ -164,22 +184,23 @@ La página se sirve desde una imagen propia, `ghcr.io/asociacionmycelium/transpa
 
 ```
 docker buildx build --load -t transparencia-web:local -f web/imagen/Dockerfile web/
-docker run --rm -d --name web --read-only --tmpfs /tmp --user 101:101 -p 8080:8080 transparencia-web:local
-python3 web/imagen/comprueba.py http://127.0.0.1:8080
+python3 web/genera.py
+docker run --rm -d --name web --read-only --tmpfs /tmp --user 101:101 -v "$PWD/web/contenido:/srv/contenido:ro" -p 8080:8080 transparencia-web:local
+python3 web/imagen/comprueba.py http://127.0.0.1:8080 --contenido web/contenido
 ```
 
 `comprueba.py` pide la raíz, `privacidad.html`, una fuente y una ruta que no existe. Compara cada cabecera con `cabeceras`, comprueba que el nonce cambia en cada petición, que no hay cookies y que el servidor no dice su versión. Vale igual contra QA desde la red local. Contra prod no vale tal cual, porque Cloudflare añade su script de detección de bots y sus cookies `__cf_bm` y `cf_clearance` (D33).
 
-**En GitHub** lo hace `.github/workflows/imagen.yml`. En cada pull request construye la imagen, la arranca como en el clúster (solo lectura, uid 101, sin capacidades), pasa `comprueba.py` y comprueba que los logs no guardan ni la IP, ni el `User-Agent`, ni el `Referer`, ni la query. En cada push a `main`, y cuando lo lanza `regenera`, hace lo mismo y además publica la imagen multiarquitectura como `sha-<7 primeros del commit>`. No despliega: a QA se llega con una release `vX.Y.Z` y a prod con `release-prod`, que promocionan el mismo digest sin reconstruir (D32).
+**En GitHub** lo hace `.github/workflows/imagen.yml`. En cada pull request construye la imagen, la genera el contenido, arranca como en el clúster (solo lectura, uid 101, sin capacidades, con el contenido montado), pasa `comprueba.py` y comprueba que los logs no guardan ni la IP, ni el `User-Agent`, ni el `Referer`, ni la query. En cada push a `main`, y cuando se lanza a mano, hace lo mismo y además publica la imagen multiarquitectura como `sha-<7 primeros del commit>`. No despliega: a QA se llega con una release `vX.Y.Z` y a prod con `release-prod`, que promocionan el mismo digest sin reconstruir (D32).
 
 ### Llevar a QA
 
 Se lanza a mano `release-qa` desde Actions, sobre `main`, con la versión (`vX.Y.Z`). No reconstruye nada:
 
-1. Comprueba que la página de `main` está al día con `documentos`. Si no lo está, se lanza `regenera` y se vuelve a intentar.
-2. Busca la imagen `sha-<7>` del commit, que tiene que traer amd64 y arm64, y le pone la etiqueta `vX.Y.Z` en el **mismo digest**.
+1. Busca la imagen `sha-<7>` del commit, que tiene que traer amd64 y arm64, y le pone la etiqueta `vX.Y.Z` en el **mismo digest**.
+2. Genera el contenido con esa versión y `documentos` en su último commit, y lo prueba con la imagen de ese commit, antes de entrar en GHCR.
 3. Crea una prerelease `vX.Y.Z` en ese commit.
-4. Escribe en el overlay de QA la versión y el digest (`newTag` y `digest`: la imagen queda como `…:vX.Y.Z@sha256:…`, y manda el digest). El despliegue lo recoge solo.
+4. Publica el contenido y escribe en el overlay de QA los dos digests, el de código y el de contenido (`newTag` y `digest`: la imagen queda como `…:vX.Y.Z@sha256:…`, y manda el digest), en el mismo commit del GitOps. El despliegue lo recoge solo.
 
 Se puede relanzar con la misma versión si falla a mitad: solo se para si esa versión ya apunta a otra imagen u otro commit.
 
@@ -198,5 +219,7 @@ Después se lanza a mano `release-prod` desde Actions, sobre `main`, con la mism
 3. QA declara esa versión con el mismo digest que tiene en GHCR.
 4. La imagen trae amd64 y arm64.
 5. La versión no es anterior a la que corre prod.
+
+Además, genera, prueba y publica el contenido de esa versión (con la puerta de firmas, antes de entrar en GHCR) y escribe los dos digests, código y contenido, en el mismo commit del GitOps. Un entorno nunca sirve la plantilla nueva con contenido viejo, ni al revés. La puerta del APTO sigue mirando solo el digest de código.
 
 Usa los mismos secretos y la misma variable que `release-qa`. Prod se sirve en el dominio desde el 01/12/2026, con lo que D33 pedía antes: la página de privacidad (#26) y los logs sin IP (#25).
