@@ -236,3 +236,15 @@ def test_las_paginas_generadas_llevan_el_noindex(documentos, contenido):
     genera.main()
     for nombre in ("index.html", "privacidad.html"):
         assert NOINDEX in (contenido / nombre).read_text(encoding="utf-8"), nombre
+
+
+def test_la_direccion_de_la_tarjeta_cambia_con_sus_pixeles(documentos, contenido):
+    """og:image lleva ?v= con la huella de los píxeles: una tarjeta nueva tiene una dirección
+    nueva, y las redes no se quedan con la vieja en caché."""
+    genera.main()
+    html = (contenido / "index.html").read_text(encoding="utf-8")
+    m = re.search(r'<meta property="og:image" content="([^"]+)">', html)
+    assert m, "sin og:image"
+    crudo = genera.crudo_png(contenido / "tarjeta.png")
+    assert m.group(1) == f"{genera.URL}tarjeta.png?v={genera.version_tarjeta(crudo)}"
+    assert genera.version_tarjeta(crudo) != genera.version_tarjeta(crudo + b"\x00")
