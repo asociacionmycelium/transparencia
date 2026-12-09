@@ -52,7 +52,8 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 | `publico/estilo.css` | Todo el aspecto. Solo lo que usa la página; el resto está en `demo/estilo.css`. El final, entre `/*G:red*/` y `/*/G:red*/`, lo escribe `genera.py`: el tramo del scroll en el que crece cada trazo de la red |
 | `publico/favicon.svg` | El icono de la pestaña: una seta como las de la cabecera, tierra sobre albero. Escrito a mano |
 | `publico/tarjeta.png` | La imagen de la tarjeta al compartir (Open Graph), de 1200×630. La dibuja `genera.py` con el color de la superficie, las setas y el arranque de la red de `publico/estilo.css` y la propia página. No se edita a mano |
-| `publico/fuentes/` | Atkinson Hyperlegible Next y Mono (SIL OFL 1.1, subconjunto latino de Fontsource), servidas desde aquí: la página no pide nada a terceros |
+| `publico/fuentes/` | Atkinson Hyperlegible Next para el texto (subconjunto latino de Fontsource) y Recursive Casual y Recursive Mono Casual para la marca y las huellas (D39), todas con licencia SIL OFL 1.1, servidas desde aquí: la página no pide nada a terceros |
+| `fuentes.py` | Recorta las dos de Recursive desde la fuente de google/fonts fijada por commit. Es una herramienta para cuando cambien las fuentes: necesita fontTools, y ni `genera.py` ni la imagen la usan |
 | `imagen/` | La imagen que sirve `publico/` con nginx (#15): `Dockerfile`, `nginx.py`, que escribe la configuración de nginx desde `cabeceras`, y `comprueba.py`, que mira las cabeceras de lo que se sirve. Ver «Imagen» |
 
 ## De dónde sale cada sección
