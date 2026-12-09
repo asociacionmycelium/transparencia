@@ -13,6 +13,8 @@ Un caso ✖ es **P0** salvo que la columna diga otra cosa.
 | F0c | Auto | Todos los pods están listos con ese digest, se dice cuántos reinicios y en qué arquitectura |
 | F0d | Auto | La Application de QA está `Synced/Healthy` |
 | F0e | Auto | La etiqueta git `vX.Y.Z` es un commit cuya imagen `sha-<7>` es ese mismo digest |
+| F0g | Auto | **Contenido (D38).** El initContainer `contenido` corre `transparencia-contenido:vX.Y.Z-doc<7>@sha256:…`, con la versión pedida y fijada por digest; esa etiqueta de GHCR apunta al mismo digest, y el initContainer terminó bien en todos los pods. En una versión anterior al canal (sin `web/contenido.py`) sale «—» |
+| F0h | Auto | Las etiquetas OCI de la imagen de contenido cuadran: `version` es `vX.Y.Z`, `revision` es el commit de la etiqueta git y `org.asociacionmycelium.documentos.revision` es el commit de `documentos` del `doc<7>`. Es el commit de `documentos` que se valida |
 | F0f | Auto | La épica de la versión deja validarla (el comentario «flow · release» del flujo automático, D30, y contraste con sus casillas). ✖ da NO CONCLUYENTE, no NO APTO |
 
 ## Servidor
@@ -27,10 +29,11 @@ Un caso ✖ es **P0** salvo que la columna diga otra cosa.
 
 | Id | Quién | Qué se comprueba |
 |---|---|---|
-| C1 | Auto | Cada fichero de `web/publico` en el commit de la etiqueta se sirve byte a byte igual |
+| C1 | Auto | Cada fichero de código de `web/publico` en el commit de la etiqueta (`estilo.css`, `favicon.svg`, `fuentes/`) se sirve byte a byte igual. Con el canal de contenido (D38), las plantillas `index.html` y `privacidad.html` no cuentan: no se sirven tal cual |
 | C2 | Auto | Ningún recurso de terceros: `link`, `img`, `script`… sin URL absolutas, y en el CSS ni `url()` de fuera ni `@import`. Los enlaces `<a>` no cuentan: son navegación, no peticiones |
 | C3 | Auto | Sin `<script>`, `<style>`, `style=` ni manejadores `on…=` (D26 y la CSP de #12) |
 | C4 | Auto | Lleva `noindex` mientras no exista la página de privacidad (D33, #26) |
+| C5 | Auto | **Contenido (D38).** Lo servido en `/`, `/index.html`, `/privacidad.html` y `/tarjeta.png` es lo que genera el `genera.py` **de la etiqueta** con `documentos` en el commit de F0h: el HTML byte a byte y la tarjeta por sus píxeles (otra versión de zlib comprime distinto). Necesita el repositorio `documentos` al lado de este, o `MYCELIUM_DOCUMENTOS`; sin él, «—» y NO CONCLUYENTE |
 
 ## Logs y privacidad (#25)
 
@@ -55,7 +58,7 @@ async () => { await document.fonts.ready; return {
 |---|---|---|
 | N1 | Navegador | La consola no tiene errores ni avisos, en particular violaciones de CSP, en las dos anchuras |
 | N2 | Navegador | `deFuera` está vacío, `cookies` vacío y `scripts` es 0 |
-| N3 | Navegador | Las dos familias, «Atkinson Hyperlegible Next» y «Atkinson Hyperlegible Mono», salen `loaded` (la cursiva puede salir `unloaded` si la página no la usa) |
+| N3 | Navegador | Las tres familias, «Atkinson Hyperlegible Next» (el texto), «Recursive Casual» (la marca y los títulos) y «Recursive Mono Casual» (las huellas), salen `loaded` (D39; la cursiva de Atkinson puede salir `unloaded` si la página no la usa) |
 | N4 | Navegador | A 390 no hay desbordamiento horizontal (`desborda: false`) |
 | N5 | Navegador | Capturas **de la vista** en las dos anchuras, miradas: **arriba del todo** (la cabecera y la banda del suelo al pie de la vista) y **a media página** (la red de filamentos dibujada), desplazando con `behavior: 'instant'` (ver `SKILL.md`, «Navegador»). Las secciones se ven como en `main`. La de página completa, si se hace, es solo un mapa de secciones: en ella la banda fija sale fuera de sitio y los filamentos no salen, y eso no es un hallazgo. Las capturas no se suben al repositorio. Una diferencia visual sin explicación es **P1**, no P0 |
 

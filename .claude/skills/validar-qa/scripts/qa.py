@@ -9,7 +9,13 @@ está en la red local, y su dirección no se escribe en este repositorio públic
 
 Solo lee: kubectl get/logs en transparencia-qa y argocd, gh api en GET, git y peticiones HTTP a
 QA y a GHCR. Lo único que «escribe» es una petición de prueba con cabeceras inventadas (L1), que
-deja una línea en el log de nginx.
+deja una línea en el log de nginx, y un directorio temporal donde C5 genera el contenido.
+
+Dos canales (D38, #55): QA sirve el código de la imagen `transparencia-web` y el contenido de la
+imagen `transparencia-contenido`, que monta un initContainer. F0g y F0h dicen qué contenido corre y
+con qué commit de documentos se generó; C5 lo genera de nuevo con el genera.py de la etiqueta y
+lo compara con lo servido. Necesita el repositorio documentos al lado de este (o en
+MYCELIUM_DOCUMENTOS). Una versión anterior al canal (sin web/contenido.py) se valida como antes.
 
 Escribe una línea por caso, `ID ✔|✖|— texto`, y al final un resumen. Sale con 0 si no hay ningún
 ✖ y con 1 si lo hay. Lo que sale aquí va al informe tal cual: no imprime direcciones de la red
@@ -20,6 +26,7 @@ import argparse
 import hashlib
 import http.client
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -27,6 +34,7 @@ import sys
 import tempfile
 import urllib.parse
 import urllib.request
+import zlib
 
 sys.dont_write_bytecode = True
 RAIZ = pathlib.Path(__file__).resolve().parents[4]
@@ -35,6 +43,9 @@ import nginx  # noqa: E402  (el mismo lector de web/cabeceras que la imagen)
 
 REPO = "asociacionmycelium/transparencia"
 IMAGEN = "ghcr.io/asociacionmycelium/transparencia-web"
+CONTENIDO = "ghcr.io/asociacionmycelium/transparencia-contenido"
+DOCUMENTOS = pathlib.Path(os.environ.get("MYCELIUM_DOCUMENTOS", RAIZ.parent / "documentos")).resolve()
+PAGINAS = ("index.html", "privacidad.html", "tarjeta.png")   # lo que trae la imagen de contenido
 NS = "transparencia-qa"
 APP = "transparencia-qa"
 DEPLOY = "transparencia-web"
@@ -65,15 +76,21 @@ def kjson(*args):
 
 
 # ── GHCR, sin docker: el digest de una etiqueta por la API del registro ─────────────────────────
-def digest_ghcr(etiqueta):
-    repo = IMAGEN.split("/", 1)[1]
+INDICES = ["application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json"]
+MANIFIESTOS = ["application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"]
+
+
+def token_ghcr(imagen):
+    repo = imagen.split("/", 1)[1]
     with urllib.request.urlopen(f"https://ghcr.io/token?scope=repository:{repo}:pull", timeout=15) as r:
-        token = json.load(r)["token"]
+        return repo, json.load(r)["token"]
+
+
+def digest_ghcr(etiqueta, imagen=IMAGEN):
+    repo, token = token_ghcr(imagen)
     req = urllib.request.Request(
         f"https://ghcr.io/v2/{repo}/manifests/{etiqueta}", method="HEAD",
-        headers={"Authorization": f"Bearer {token}", "Accept": ", ".join([
-            "application/vnd.oci.image.index.v1+json",
-            "application/vnd.docker.distribution.manifest.list.v2+json"])})
+        headers={"Authorization": f"Bearer {token}", "Accept": ", ".join(INDICES)})
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             return r.headers["Docker-Content-Digest"]
@@ -81,6 +98,41 @@ def digest_ghcr(etiqueta):
         if e.code == 404:
             return None
         raise
+
+
+def etiquetas_oci(imagen, digest):
+    """Las etiquetas OCI (Labels) de la imagen de ese digest, leídas de la variante linux/amd64."""
+    repo, token = token_ghcr(imagen)
+
+    def pide(ruta, acepta):
+        req = urllib.request.Request(f"https://ghcr.io/v2/{repo}/{ruta}",
+                                     headers={"Authorization": f"Bearer {token}", "Accept": ", ".join(acepta)})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.load(r)
+    indice = pide(f"manifests/{digest}", INDICES + MANIFIESTOS)
+    if "manifests" in indice:
+        variante = next(m for m in indice["manifests"]
+                        if m.get("platform", {}).get("os") == "linux" and m["platform"].get("architecture") == "amd64")
+        indice = pide(f"manifests/{variante['digest']}", MANIFIESTOS)
+    config = pide(f"blobs/{indice['config']['digest']}", ["application/json", "*/*"])
+    return config.get("config", {}).get("Labels") or {}
+
+
+def pixeles_png(datos):
+    """Las filas en crudo de un PNG: sus IDAT descomprimidos. Otra versión de zlib comprime los
+    mismos píxeles en bytes distintos, así que la tarjeta se compara por esto."""
+    if datos[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    i, idat = 8, b""
+    while i + 8 <= len(datos):
+        n = int.from_bytes(datos[i:i + 4], "big")
+        if datos[i + 4:i + 8] == b"IDAT":
+            idat += datos[i + 8:i + 8 + n]
+        i += 12 + n
+    try:
+        return zlib.decompress(idat)
+    except zlib.error:
+        return None
 
 
 def pedir(base, ruta, cabeceras=None):
@@ -133,7 +185,49 @@ def fase0(version):
     corta |= not caso("F0e", origen == digest,
                       f"la etiqueta `{version}` es el commit `{commit[:7]}`, y su imagen `sha-{commit[:7]}` "
                       + ("es la misma" if origen == digest else f"es otra (`{(origen or 'no existe')[:19]}…`)"))
-    return None if corta else (digest, commit)
+    canal = None
+    if corta:
+        return None
+    try:
+        sh("git", "cat-file", "-e", f"{commit}:web/contenido.py")
+    except RuntimeError:
+        caso("F0g", None, "versión anterior al canal de contenido (D38): las páginas van en la imagen de código")
+        caso("F0h", None, "no aplica: versión anterior al canal de contenido")
+        return digest, commit, None
+    canal = fase0_contenido(version, commit, dep, pods)
+    return None if canal is None else (digest, commit, canal)
+
+
+def fase0_contenido(version, commit, dep, pods):
+    """F0g y F0h: qué contenido corre QA y con qué se generó (D38). Devuelve sus datos o None."""
+    inits = [c for c in dep["spec"]["template"]["spec"].get("initContainers", []) if c["name"] == "contenido"]
+    imagen = inits[0]["image"] if inits else ""
+    m = re.fullmatch(re.escape(CONTENIDO) + r":(v\d+\.\d+\.\d+-doc[0-9a-f]{7})@(sha256:[0-9a-f]{64})", imagen)
+    if not m or not m.group(1).startswith(version + "-doc"):
+        caso("F0g", False, f"QA no corre el contenido de `{version}` fijado por digest: `{imagen.split('/')[-1] or 'sin initContainer contenido'}`")
+        return None
+    etiqueta, digest = m.groups()
+    ghcr = digest_ghcr(etiqueta, CONTENIDO)
+    estados = [s for p in pods for s in p["status"].get("initContainerStatuses", []) if s["name"] == "contenido"]
+    completos = [s for s in estados if s.get("imageID", "").endswith(digest)
+                 and (s.get("state", {}).get("terminated") or {}).get("exitCode") == 0]
+    bien = ghcr == digest and pods and len(completos) == len(pods)
+    caso("F0g", bien, f"QA corre el contenido `{etiqueta}` · digest `{digest[:19]}…`"
+         + (", el mismo en GHCR" if ghcr == digest else f", pero en GHCR es `{(ghcr or 'no existe')[:19]}…`")
+         + f" · initContainer completado en {len(completos)} de {len(pods)} pod(s)")
+    if not bien:
+        return None
+    et = etiquetas_oci(CONTENIDO, digest)
+    docs = et.get("org.asociacionmycelium.documentos.revision", "")
+    fallos = [n for n, ok in (
+        ("version", et.get("org.opencontainers.image.version") == version),
+        ("revision", et.get("org.opencontainers.image.revision") == commit),
+        ("documentos", re.fullmatch(r"[0-9a-f]{40}", docs or "") is not None and docs[:7] == etiqueta[-7:]),
+    ) if not ok]
+    caso("F0h", not fallos, f"etiquetas OCI del contenido: versión `{et.get('org.opencontainers.image.version')}`, "
+         f"código `{(et.get('org.opencontainers.image.revision') or '?')[:7]}`, documentos `{docs[:7] or '?'}`"
+         + (f" · no cuadran: {', '.join(fallos)}" if fallos else " · cuadran con la etiqueta"))
+    return None if fallos else {"etiqueta": etiqueta, "digest": digest, "documentos": docs}
 
 
 def epica(version):
@@ -211,16 +305,21 @@ def servidor(url, commit):
     caso("S3", st == 301 and h.get("Location") == "/fuentes/", f"/fuentes → {st} `{h.get('Location')}` (relativa)")
 
 
-def contenido(url, commit):
+def contenido(url, commit, canal):
     rutas = sh("git", "ls-tree", "-r", "--name-only", commit, "web/publico").split()
+    if canal:   # D38: las plantillas no se sirven tal cual; las páginas las mira C5
+        rutas = [r for r in rutas if r[len("web/publico/"):] not in PAGINAS]
     distintos = []
     for r in rutas:
         esperado = subprocess.run(["git", "show", f"{commit}:{r}"], capture_output=True, cwd=RAIZ).stdout
         st, _, cuerpo = pedir(url, "/" + r[len("web/publico/"):])
         if st != 200 or hashlib.sha256(cuerpo).digest() != hashlib.sha256(esperado).digest():
             distintos.append(f"{r} ({st})")
-    caso("C1", not distintos, f"{len(rutas)} ficheros servidos idénticos a `web/publico` de `{commit[:7]}`"
+    que = "al código de `web/publico`" if canal else "a `web/publico`"
+    caso("C1", not distintos, f"{len(rutas)} ficheros servidos idénticos {que} de `{commit[:7]}`"
          if not distintos else f"distintos: {distintos}")
+    if canal:
+        contenido_generado(url, commit, canal)
 
     _, _, html = pedir(url, "/")
     _, _, css = pedir(url, "/estilo.css")
@@ -236,6 +335,38 @@ def contenido(url, commit):
     noindex = re.search(r"<meta\s+name=\"robots\"\s+content=\"[^\"]*noindex", html) is not None
     caso("C4", noindex or hay_privacidad, "lleva `noindex` (D33: hasta que esté la página de privacidad, #26)" if noindex
          else ("sin `noindex`, y hay página de privacidad" if hay_privacidad else "sin `noindex` y sin página de privacidad (D33)"))
+
+
+def contenido_generado(url, commit, canal):
+    """C5: lo servido es lo que genera el genera.py de la etiqueta con documentos en el commit de F0h."""
+    docs = canal["documentos"]
+    if not (DOCUMENTOS / ".git").exists():
+        caso("C5", None, "no ejercido: falta el repositorio documentos al lado de este (o MYCELIUM_DOCUMENTOS)")
+        return
+    sh("git", "-C", str(DOCUMENTOS), "fetch", "-q", "origin")
+    with tempfile.TemporaryDirectory() as d:
+        d = pathlib.Path(d)
+        codigo, doc, salida = d / "codigo", d / "documentos", d / "contenido"
+        codigo.mkdir()
+        arch = subprocess.run(["git", "archive", commit, "web"], capture_output=True, cwd=RAIZ, check=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(codigo)], input=arch, check=True)
+        sh("git", "clone", "-q", "--shared", "--no-checkout", str(DOCUMENTOS), str(doc))
+        sh("git", "-C", str(doc), "checkout", "-q", "--detach", docs)
+        r = subprocess.run([sys.executable, "-B", str(codigo / "web" / "genera.py"), "--salida", str(salida)],
+                           capture_output=True, text=True, env={**os.environ, "MYCELIUM_DOCUMENTOS": str(doc)})
+        if r.returncode != 0:
+            print(r.stdout + r.stderr, file=sys.stderr)
+            caso("C5", False, "el genera.py de la etiqueta no pudo generar el contenido; el detalle está en stderr")
+            return
+        distintos = []
+        for ruta, fichero in (("/", "index.html"), *(("/" + f, f) for f in PAGINAS)):
+            esperado = (salida / fichero).read_bytes()
+            st, _, cuerpo = pedir(url, ruta)
+            igual = (pixeles_png(cuerpo) == pixeles_png(esperado) is not None) if fichero.endswith(".png") else cuerpo == esperado
+            if st != 200 or not igual:
+                distintos.append(f"{ruta} ({st})")
+    caso("C5", not distintos, f"lo servido en `/` y {', '.join(PAGINAS)} es lo que genera `genera.py` de `{commit[:7]}` "
+         f"con documentos `{docs[:7]}` (la tarjeta, por sus píxeles)" if not distintos else f"distintos: {distintos}")
 
 
 def logs(url):
@@ -268,9 +399,9 @@ def main():
             print("\nCORTA EN LA FASE 0: no se sabe contra qué se valida. NO CONCLUYENTE.")
             sys.exit(1)
         if not a.solo_fase0:
-            digest, commit = f0
+            digest, commit, canal = f0
             servidor(a.url, commit)
-            contenido(a.url, commit)
+            contenido(a.url, commit, canal)
             logs(a.url)
     except RuntimeError as e:
         caso("ERR", False, f"no se pudo ejercer: {e}")
