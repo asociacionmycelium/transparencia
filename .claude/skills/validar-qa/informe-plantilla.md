@@ -13,6 +13,7 @@ ni la cuenta de nadie, ni datos de socios.
 |---|---|
 | Validado el | <AAAA-MM-DD> |
 | Imagen | `ghcr.io/asociacionmycelium/transparencia-web:<vX.Y.Z>` · digest `<sha256:…>` · commit `<7>` |
+| Contenido | `ghcr.io/asociacionmycelium/transparencia-contenido:<vX.Y.Z-doc7>` · digest `<sha256:…>` · documentos `<7>` (o «anterior al canal») |
 | ArgoCD | `<sync>/<health>` |
 | Épica | <#N · reflejo del AAAA-MM-DD · lista / bloquean … / contraste …> |
 | Versión anterior validada | <vX.Y.Z (veredicto, fecha) o «ninguna»> |
@@ -22,9 +23,9 @@ ni la cuenta de nadie, ni datos de socios.
 
 | Frente | Casos | ✔ | ✖ | No ejercidos |
 |--------|------:|--:|--:|-------------:|
-| Fase 0 (F0a–F0f) | 6 | | | |
+| Fase 0 (F0a–F0h) | 8 | | | |
 | Servidor (S1–S3) | 3 | | | |
-| Contenido (C1–C4) | 4 | | | |
+| Contenido (C1–C5) | 5 | | | |
 | Logs (L1–L2) | 2 | | | |
 | Navegador (N1–N5) | 5 | | | |
 | Persona (H1) | 1 | | | |

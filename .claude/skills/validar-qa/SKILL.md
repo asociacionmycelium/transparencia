@@ -1,6 +1,6 @@
 ---
 name: validar-qa
-description: Valida a fondo el entorno de QA de la página de transparencia antes de que una versión pase a prod. Comprueba contra qué se valida (versión, digest, ArgoCD, la épica del flujo automático), el servidor y sus cabeceras, que el contenido servido es el del commit, que los logs no guardan datos de quien visita, y la página en el navegador y en Firefox. Da un veredicto APTO / NO APTO / NO CONCLUYENTE con evidencia y escribe el informe que lee release-prod. Úsala antes de promocionar cualquier versión a prod, y siempre que se pregunte "valida QA", "¿está lista para prod?", "damos el visto bueno", "podemos publicar esto".
+description: Valida a fondo el entorno de QA de la página de transparencia antes de que una versión pase a prod. Comprueba contra qué se valida (versión, digest del código y del contenido, ArgoCD, la épica del flujo automático), el servidor y sus cabeceras, que el contenido servido es el del commit, que los logs no guardan datos de quien visita, y la página en el navegador y en Firefox. Da un veredicto APTO / NO APTO / NO CONCLUYENTE con evidencia y escribe el informe que lee release-prod. Úsala antes de promocionar cualquier versión a prod, y siempre que se pregunte "valida QA", "¿está lista para prod?", "damos el visto bueno", "podemos publicar esto".
 ---
 
 # Validar QA antes de publicar
@@ -13,6 +13,22 @@ con sus manifiestos, su Service y su ArgoCD.
 Esto es la puerta. `release-prod` solo promociona una versión si existe
 `.claude/qa-reports/vX.Y.Z.md` y su línea de veredicto es exactamente `**Veredicto: APTO**`.
 **El silencio no promueve**: una versión sin informe no pasa.
+
+## Dos canales (D38)
+
+Desde la `v0.4.0`, QA sirve dos imágenes: el **código** (`transparencia-web`: nginx, cabeceras,
+estilo, fuentes) y el **contenido** (`transparencia-contenido`: las páginas que `genera.py` escribe
+con `documentos`), que un initContainer copia a `/srv/contenido`. El contenido llega solo, sin
+release, cada vez que cambia `documentos`.
+
+- **Qué se valida.** La versión de código y el contenido que corre con ella: F0g y F0h dicen cuál
+  y con qué commit de `documentos` se generó, y C5 lo genera de nuevo con el `genera.py` de la
+  etiqueta y lo compara con lo servido. Si el contenido se generó con otra versión de código, F0g
+  o F0h cortan: NO CONCLUYENTE.
+- **El veredicto es del código.** Un cambio posterior de contenido no invalida el APTO de una
+  versión: lo publica el canal de contenido con su puerta de firmas, y `release-prod` sigue mirando
+  solo el digest de código. El informe dice qué commit de `documentos` se validó.
+- **Hace falta `documentos`** al lado de este repositorio (o en `MYCELIUM_DOCUMENTOS`), para C5.
 
 ## Antes de empezar
 
@@ -47,7 +63,7 @@ python3 -B .claude/skills/validar-qa/scripts/qa.py vX.Y.Z --url http://127.0.0.1
 Los casos están en [`casos.md`](casos.md). El script ejerce los F0, S, C y L y escribe una línea
 por caso.
 
-- **Si corta en la Fase 0** (F0a-F0e), no se sigue: no se sabe contra qué se valida. NO
+- **Si corta en la Fase 0** (F0a–F0e, F0g, F0h), no se sigue: no se sabe contra qué se valida. NO
   CONCLUYENTE, con lo que dijo.
 - **Si F0f sale ✖**, la épica no deja validar. En la completa, **no se sigue**: NO CONCLUYENTE, con
   las hijas de `bloquean` o lo que falte. En `rapida` se anota y se sigue.
