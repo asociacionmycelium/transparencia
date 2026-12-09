@@ -1,8 +1,7 @@
 # Construye la imagen de la página (#15, D32) y, en main, la publica en GHCR como sha-<7>.
 # No despliega: a QA se llega con release-qa y a prod con release-prod. Ver web/README.md, «Imagen».
 #
-# workflow_dispatch lo usa regenera (#12): lo que sube el token de un workflow no lanza otros
-# workflows, así que el commit de la regeneración no dispararía el push.
+# workflow_dispatch, para lanzarlo a mano.
 #
 # Sin acciones de terceros: la organización solo admite las de GitHub (D23). docker y buildx ya
 # vienen en el runner, y aquí se llaman directamente.
@@ -34,16 +33,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: asociacionmycelium/documentos
+          path: documentos
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Contenido para la prueba
+        env:
+          MYCELIUM_DOCUMENTOS: ${{ github.workspace }}/documentos
+        run: python3 -B web/genera.py --salida "$RUNNER_TEMP/contenido"
       - name: Construye
         run: docker buildx build --load -t transparencia-web:prueba -f web/imagen/Dockerfile web
       - name: Arranca como en el clúster
         run: |
           docker run -d --name web --read-only --tmpfs /tmp --user 101:101 \
-            --cap-drop ALL --security-opt no-new-privileges -p 8080:8080 transparencia-web:prueba
+            --cap-drop ALL --security-opt no-new-privileges -p 8080:8080 \
+            -v "$RUNNER_TEMP/contenido:/srv/contenido:ro" \
+            transparencia-web:prueba
           for _ in $(seq 20); do curl -fsS -o /dev/null http://127.0.0.1:8080/ && exit 0; sleep 0.5; done
           docker logs web; exit 1
       - name: Cabeceras de web/cabeceras
-        run: python3 -I web/imagen/comprueba.py http://127.0.0.1:8080
+        run: python3 -I web/imagen/comprueba.py http://127.0.0.1:8080 --contenido "$RUNNER_TEMP/contenido"
       - name: Los logs no guardan quién visita (#25)
         run: |
           curl -fsS -o /dev/null -A agente-de-prueba \

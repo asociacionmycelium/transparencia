@@ -1,0 +1,147 @@
+# Publica el contenido de la página (D38, #54): lo que genera.py escribe con documentos, generado
+# con la plantilla y el genera.py de la versión que corre en cada entorno. Sustituye a regenera.
+# Ver web/README.md, «Regeneración». El repositorio GitOps y su llave van en SECRETOS, como en
+# release-qa: nada de lo que se imprime los nombra.
+#
+# El código de la versión (genera.py y sus tests) corre antes de entrar en GHCR y sin la llave del
+# GitOps: primero genera y prueba, luego entra, publica y sale, y al final escribe el digest.
+#
+# Sin grupo común con release-qa ni release-prod: una ejecución nueva cancelaría en silencio una
+# release pendiente. Si el push choca con otro commit, se trae, se rebasa y se reintenta una vez.
+name: contenido
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contenido
+  cancel-in-progress: false
+
+env:
+  WEB: ghcr.io/asociacionmycelium/transparencia-web
+  CONTENIDO: ghcr.io/asociacionmycelium/transparencia-contenido
+
+jobs:
+  publica:
+    name: contenido a ${{ matrix.entorno }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # los dos escriben en el mismo repositorio GitOps
+      matrix:
+        entorno: [qa, prod]
+    env:
+      ENTORNO: ${{ matrix.entorno }}
+      OVERLAY: gitops/transparencia/overlays/${{ matrix.entorno }}/kustomization.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: transparencia
+          persist-credentials: false
+      # Solo para leer: la llave no se queda en el runner mientras corre el código de la versión.
+      - name: Repositorio GitOps
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ secrets.GITOPS_REPO }}
+          ssh-key: ${{ secrets.GITOPS_SSH_KEY }}
+          path: gitops
+          persist-credentials: false
+      - name: Versión de código del entorno
+        run: |
+          set -euo pipefail
+          {
+            echo "VERSION=$(python3 -B transparencia/web/contenido.py lee --overlay "$OVERLAY" --entorno "$ENTORNO" --imagen "$WEB")"
+            echo "DIGEST_WEB=$(python3 -B transparencia/web/contenido.py lee --overlay "$OVERLAY" --entorno "$ENTORNO" --imagen "$WEB" --campo digest)"
+          } >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.VERSION }}
+          path: codigo
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: asociacionmycelium/documentos
+          path: documentos
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Genera con la plantilla de la versión y pasa la puerta de firmas
+        id: genera
+        env:
+          MYCELIUM_DOCUMENTOS: ${{ github.workspace }}/documentos
+        run: >-
+          python3 -B transparencia/web/contenido.py genera --codigo codigo --version "$VERSION"
+          --salida "$RUNNER_TEMP/contenido" --overlay "$OVERLAY" --entorno "$ENTORNO"
+      - name: Prueba el contenido con la imagen de código del entorno
+        if: steps.genera.outputs.publica == 'true'
+        env:
+          MYCELIUM_DOCUMENTOS: ${{ github.workspace }}/documentos
+        run: WEB_PRUEBA="$WEB@$DIGEST_WEB" bash transparencia/web/imagen/contenido.sh --solo-prueba "$RUNNER_TEMP/contenido" codigo
+      - name: Entra en GHCR
+        if: steps.genera.outputs.publica == 'true'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publica el contenido
+        if: steps.genera.outputs.publica == 'true'
+        env:
+          ETIQUETA: ${{ steps.genera.outputs.etiqueta }}
+          CODIGO_SHA: ${{ steps.genera.outputs.revision }}
+          DOCUMENTOS_SHA: ${{ steps.genera.outputs.documentos }}
+        run: bash transparencia/web/imagen/contenido.sh --publica "$RUNNER_TEMP/contenido"
+      - name: Sale de GHCR
+        if: always()
+        run: docker logout ghcr.io
+      - name: Repositorio GitOps, para escribir
+        if: steps.genera.outputs.publica == 'true' && vars.ENABLE_BUMP == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ secrets.GITOPS_REPO }}
+          ssh-key: ${{ secrets.GITOPS_SSH_KEY }}
+          path: gitops
+      - name: Escribe el digest del contenido
+        if: steps.genera.outputs.publica == 'true' && vars.ENABLE_BUMP == 'true'
+        run: |
+          set -euo pipefail
+          C=transparencia/web/contenido.py
+          misma_version() { [ "$(python3 -B "$C" lee --overlay "$OVERLAY" --entorno "$ENTORNO" --imagen "$WEB")" = "$VERSION" ]; }
+          escribe() {
+            python3 -B "$C" escribe --overlay "$OVERLAY" --entorno "$ENTORNO" \
+              --imagen "$CONTENIDO" --etiqueta "$ETIQUETA_CONTENIDO" --digest "$DIGEST_CONTENIDO"
+            git -C gitops add "${OVERLAY#gitops/}"
+          }
+          cambio_de_version() {
+            echo "::warning::$ENTORNO ha cambiado de versión mientras se generaba: lo publica la próxima ejecución"
+            exit 0
+          }
+          git -C gitops config user.name "github-actions[bot]"
+          git -C gitops config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          misma_version || cambio_de_version
+          escribe
+          if git -C gitops diff --cached --quiet; then
+            echo "- **$ENTORNO** ya estaba en $ETIQUETA_CONTENIDO" >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          git -C gitops commit -q -m "transparencia: contenido $ETIQUETA_CONTENIDO a $ENTORNO"
+          # Sin salida: git imprime el remoto, y el nombre del repositorio no se publica.
+          if ! git -C gitops push -q >/dev/null 2>&1; then
+            # Ha entrado otro commit (una release, el otro entorno): se trae, se rebasa y se reintenta una vez.
+            if ! git -C gitops pull -q --rebase >/dev/null 2>&1; then
+              echo "::error::no se pudo rebasar el contenido de $ENTORNO"; exit 1
+            fi
+            misma_version || cambio_de_version
+            if ! git -C gitops push -q >/dev/null 2>&1; then
+              echo "::error::no se pudo subir el contenido de $ENTORNO"; exit 1
+            fi
+          fi
+          echo "- **$ENTORNO** → contenido \`$ETIQUETA_CONTENIDO\` (\`$DIGEST_CONTENIDO\`)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Bump apagado
+        if: steps.genera.outputs.publica == 'true' && vars.ENABLE_BUMP != 'true'
+        run: |
+          echo "::warning::ENABLE_BUMP no vale 'true': el contenido está en GHCR, pero $ENTORNO no se ha tocado"

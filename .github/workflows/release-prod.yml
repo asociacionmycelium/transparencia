@@ -9,6 +9,10 @@
 #
 # El repositorio GitOps y su llave van en SECRETOS, como en release-qa (ver allí por qué). El
 # bump está apagado mientras ENABLE_BUMP no valga 'true'.
+#
+# Desde D38 (#54) también genera el contenido de documentos con esa versión, lo prueba antes de
+# entrar en GHCR y sin la llave del GitOps, lo publica y lo escribe en el mismo commit que la
+# versión de prod.
 name: release-prod
 run-name: release-prod ${{ inputs.version }}
 
@@ -29,6 +33,7 @@ concurrency:
 
 env:
   IMAGEN: ghcr.io/asociacionmycelium/transparencia-web
+  CONTENIDO: ghcr.io/asociacionmycelium/transparencia-contenido
   QA: gitops/transparencia/overlays/qa/kustomization.yaml
   PROD: gitops/transparencia/overlays/prod/kustomization.yaml
 
@@ -36,6 +41,9 @@ jobs:
   puerta:
     name: puerta QA → prod
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # el contenido en GHCR (D38)
     steps:
       - name: Comprueba la petición
         env:
@@ -102,6 +110,28 @@ jobs:
           echo "DIGEST=$digest" >> "$GITHUB_ENV"
           echo "| 4 · imagen | ✅ $arqs, $digest |" >> "$GITHUB_STEP_SUMMARY"
 
+      # D38: el código de la versión corre aquí, antes de la llave del GitOps y de la sesión de GHCR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.version }}
+          path: codigo
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: asociacionmycelium/documentos
+          path: documentos
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Contenido de documentos con esta versión (D38)
+        id: contenido
+        env:
+          MYCELIUM_DOCUMENTOS: ${{ github.workspace }}/documentos
+        run: python3 -B transparencia/web/contenido.py genera --codigo codigo --version "$VERSION" --salida "$RUNNER_TEMP/contenido"
+      - name: Prueba el contenido con la imagen de esta versión
+        env:
+          MYCELIUM_DOCUMENTOS: ${{ github.workspace }}/documentos
+        run: WEB_PRUEBA="$IMAGEN:$VERSION" bash transparencia/web/imagen/contenido.sh --solo-prueba "$RUNNER_TEMP/contenido" codigo
+
       - name: Repositorio GitOps
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -140,11 +170,26 @@ jobs:
           fi
           echo "| 5 · dirección | ✅ $actual → $VERSION |" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Entra en GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publica el contenido
+        env:
+          ETIQUETA: ${{ steps.contenido.outputs.etiqueta }}
+          CODIGO_SHA: ${{ steps.contenido.outputs.revision }}
+          DOCUMENTOS_SHA: ${{ steps.contenido.outputs.documentos }}
+        run: bash transparencia/web/imagen/contenido.sh --publica "$RUNNER_TEMP/contenido"
+      - name: Sale de GHCR
+        if: always()
+        run: docker logout ghcr.io
+
       - name: Escribe la versión y el digest en prod
         if: vars.ENABLE_BUMP == 'true'
         run: |
           set -euo pipefail
-          yq -i '(.images[] | select(.name == strenv(IMAGEN))) |= (.newTag = strenv(VERSION) | .digest = strenv(DIGEST))' "$PROD"
+          python3 -B transparencia/web/contenido.py escribe --overlay "$PROD" --entorno prod --imagen "$IMAGEN" --etiqueta "$VERSION" --digest "$DIGEST"
+          python3 -B transparencia/web/contenido.py escribe --overlay "$PROD" --entorno prod --imagen "$CONTENIDO" --etiqueta "$ETIQUETA_CONTENIDO" --digest "$DIGEST_CONTENIDO"
           cd gitops
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -152,7 +197,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "" >> "$GITHUB_STEP_SUMMARY"; echo "prod ya estaba en $VERSION" >> "$GITHUB_STEP_SUMMARY"; exit 0
           fi
-          git commit -q -m "transparencia: promociona $VERSION a prod"
+          git commit -q -m "transparencia: promociona $VERSION a prod (contenido $ETIQUETA_CONTENIDO)"
           # Sin salida: git push imprime el remoto, y el nombre del repositorio no se publica.
           if ! git push -q >/dev/null 2>&1; then
             echo "::error::no se pudo subir el bump de prod"; exit 1
