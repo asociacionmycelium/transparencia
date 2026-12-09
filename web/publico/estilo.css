@@ -3,9 +3,12 @@
    trae cuando haya datos de verdad. Sin JavaScript: el crecimiento de la red
    y la sonda son animaciones ligadas al scroll. */
 
-/* Atkinson Hyperlegible Next y Mono (Braille Institute), SIL OFL 1.1:
-   ver fuentes/LICENSE-*.txt. Se sirven desde aquí: la página no pide nada a
-   terceros. Subconjunto latino de Fontsource. */
+/* Dos fuentes (D26, D39), con licencia SIL OFL 1.1 (ver fuentes/LICENSE-*.txt).
+   Se sirven desde aquí: la página no pide nada a terceros.
+   - El texto: Atkinson Hyperlegible Next (Braille Institute), que se lee bien
+     con baja visión. Subconjunto latino de Fontsource.
+   - La marca: Recursive Casual (Arrow Type) en el nombre y los títulos, y su
+     monoespaciada casual en las huellas. La recorta web/fuentes.py. */
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
   font-style: normal;
@@ -21,11 +24,18 @@
   src: url("fuentes/atkinson-hyperlegible-next-latin-wght-italic.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Atkinson Hyperlegible Mono";
+  font-family: "Recursive Casual";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("fuentes/recursive-casual-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Recursive Mono Casual";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("fuentes/atkinson-hyperlegible-mono-latin-400-normal.woff2") format("woff2");
+  src: url("fuentes/recursive-mono-casual-latin-400-normal.woff2") format("woff2");
 }
 
 :root {
@@ -40,7 +50,8 @@
   --raya: color-mix(in srgb, var(--hifa) 20%, transparent);
 
   --fuente: "Atkinson Hyperlegible Next", system-ui, sans-serif;
-  --mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  --marca: "Recursive Casual", var(--fuente);
+  --mono: "Recursive Mono Casual", ui-monospace, monospace;
   --margen: clamp(1.1rem, 4vw, 4rem);
   --ancho-red: 70%;
 }
@@ -68,7 +79,10 @@ ol, ul { list-style: none; }
 a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
-code, pre { font-family: var(--mono); font-size: 0.9em; }
+code, pre { font-family: var(--mono); font-size: 0.85em; }
+
+/* La marca: el nombre y los títulos (D39). */
+.marca, h1, h2, h3 { font-family: var(--marca); }
 
 .salto { position: absolute; left: -999rem; }
 .salto:focus { left: 1rem; top: 1rem; z-index: 10; background: var(--hifa); color: var(--tinta); padding: 0.5rem 1rem; }
@@ -100,15 +114,15 @@ code, pre { font-family: var(--mono); font-size: 0.9em; }
   flex-wrap: wrap;
   padding-block: 1.5rem;
 }
-.marca { font-weight: 700; }
+.marca { font-weight: 800; }
 
 h1 {
-  max-width: 15ch;
+  max-width: 17ch;
   margin-top: clamp(3rem, 11vh, 8rem);
   font-size: clamp(2.7rem, 8.4vw, 7.25rem);
-  font-weight: 250;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
@@ -127,7 +141,7 @@ h1 {
   gap: 1rem 3rem;
   margin-top: clamp(4.5rem, 14vh, 9rem);
 }
-.tramo h2 { font-size: 1.5rem; font-weight: 700; line-height: 1.2; text-wrap: balance; }
+.tramo h2 { font-size: 1.5rem; font-weight: 750; line-height: 1.2; text-wrap: balance; }
 .tramo p + p { margin-top: 1.1em; }
 .tramo div p:first-child { font-size: 1.3rem; line-height: 1.5; }
 
@@ -257,11 +271,11 @@ h1 {
 .capas > section > h2 {
   margin-bottom: 1.5rem;
   font-size: clamp(2.2rem, 5vw, 3.75rem);
-  font-weight: 250;
+  font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
-.capas h3 { margin: 3rem 0 0.75rem; font-size: 1.2rem; font-weight: 700; line-height: 1.3; }
+.capas h3 { margin: 3rem 0 0.75rem; font-size: 1.25rem; font-weight: 750; line-height: 1.3; }
 .capas p { max-width: 40rem; }
 .capas p + p, .capas div + p, .capas p + div { margin-top: 1.1em; }
 .menor { color: var(--tenue); font-size: 0.95rem; line-height: 1.5; }
@@ -302,14 +316,14 @@ h1 {
   max-width: none;
   margin: clamp(2rem, 8vh, 4rem) 0 1rem;
   font-size: clamp(2.2rem, 5vw, 3.75rem);
-  font-weight: 250;
+  font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
 .actualizada { color: var(--tenue); font-size: 0.95rem; }
 .hoja main > p:not(.actualizada) { margin-top: 1.5rem; }
 .hoja section { margin-top: 2.75rem; }
-.hoja h2 { margin-bottom: 0.75rem; font-size: 1.4rem; font-weight: 700; line-height: 1.25; }
+.hoja h2 { margin-bottom: 0.75rem; font-size: 1.4rem; font-weight: 750; line-height: 1.25; }
 .hoja section p + p, .hoja section p + ul, .hoja section ul + p { margin-top: 1em; }
 .hoja section ul { list-style: disc; padding-left: 1.25rem; }
 .hoja section li + li { margin-top: 0.4em; }
