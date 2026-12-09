@@ -51,8 +51,10 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 | `publico/privacidad.html` | La página de privacidad (#26). Su texto, entre `<!--G:privacidad-->`, sale de `documentos/privacidad.md`; el pie es el mismo de `index.html` |
 | `publico/estilo.css` | Todo el aspecto. Solo lo que usa la página; el resto está en `demo/estilo.css`. El final, entre `/*G:red*/` y `/*/G:red*/`, lo escribe `genera.py`: el tramo del scroll en el que crece cada trazo de la red |
 | `publico/favicon.svg` | El icono de la pestaña: una seta como las de la cabecera, tierra sobre albero. Escrito a mano |
-| `publico/tarjeta.png` | La imagen de la tarjeta al compartir (Open Graph), de 1200×630. La dibuja `genera.py` con el color de la superficie, las setas y el arranque de la red de `publico/estilo.css` y la propia página. No se edita a mano |
+| `publico/tarjeta.png` | La imagen de la tarjeta al compartir (Open Graph), de 1200×630. La dibuja `genera.py` con el color de la superficie, las setas y el arranque de la red de `publico/estilo.css` y la propia página, y la marca de `marca.json` (#48). No se edita a mano |
 | `publico/fuentes/` | Atkinson Hyperlegible Next para el texto (subconjunto latino de Fontsource) y Recursive Casual y Recursive Mono Casual para la marca y las huellas (D39), todas con licencia SIL OFL 1.1, servidas desde aquí: la página no pide nada a terceros |
+| `marca.json` | La marca, en polígonos ya aplanados: «Asociación Mycelium» y la hifa que sale de la «y». La lee `genera.py` para la tarjeta. No se edita a mano |
+| `marca.py` | Escribe `marca.json` desde la misma fuente que `fuentes.py`. Es una herramienta para cuando cambie la marca: necesita fontTools, y ni `genera.py` ni la imagen la usan |
 | `fuentes.py` | Recorta las dos de Recursive desde la fuente de google/fonts fijada por commit. Es una herramienta para cuando cambien las fuentes: necesita fontTools, y ni `genera.py` ni la imagen la usan |
 | `imagen/` | La imagen que sirve `publico/` con nginx (#15): `Dockerfile`, `nginx.py`, que escribe la configuración de nginx desde `cabeceras`, y `comprueba.py`, que mira las cabeceras de lo que se sirve. Ver «Imagen» |
 
@@ -73,7 +75,7 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 | El suelo | `SETAS` en `genera.py`: las setas sobre una franja de tierra con el arranque de cada filamento | Se queda al pie de la pantalla mientras se lee la superficie y se asienta al llegar (`sticky`, sin animación, #10). Desde 88rem bajan las setas con él; más estrecho, solo la línea del suelo, para no tapar el texto |
 | Privacidad (`privacidad.html`) | `documentos/privacidad.md`, con la fecha de su último commit | Real. El texto lo conoce la Junta (P-012) |
 | Pie (las dos páginas) | `PIE` en `genera.py` | Real; «Información general», por escribir (#19) |
-| Tarjeta al compartir | Los `og:*` del `<head>`: el nombre, el titular de `manifiesto.md` y `tarjeta.png` | Preparada; se prueba en Telegram y Mastodon cuando se publique (P-012) |
+| Tarjeta al compartir | Los `og:*` del `<head>`: el nombre, el titular de `manifiesto.md` y `tarjeta.png` | Con la marca (#48). Probada en Telegram (#23) |
 
 ## Reglas
 - Nada inventado: si no hay dato, la sección lo dice.

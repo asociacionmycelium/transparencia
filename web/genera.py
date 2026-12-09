@@ -8,7 +8,7 @@ guion a partir de las fuentes reales, nunca a mano:
   cambios                              git log de documentos (sin autor)
   asuntos                              documentos/junta/pendientes.md
   red, setas (y el final de publico/estilo.css)   la red de filamentos (sin lotes todavía)
-  tarjeta (y publico/tarjeta.png)       publico/estilo.css, las setas y la red
+  tarjeta (y publico/tarjeta.png)       publico/estilo.css, las setas, la red y marca.json
   privacidad (en publico/privacidad.html)   documentos/privacidad.md (#26)
   pie (en las dos páginas)              PIE, aquí
 
@@ -27,6 +27,7 @@ Uso: python3 web/genera.py   (solo biblioteca estándar; se puede repetir)
      MYCELIUM_DOCUMENTOS=/ruta/a/documentos python3 web/genera.py
 """
 import hashlib
+import json
 import math
 import os
 import random
@@ -49,6 +50,7 @@ NOMBRE = "Asociación Mycelium"
 URL = "https://asociacionmycelium.org/"   # dominio previsto (doc 07); si #15 decide otro, se cambia aquí
 TARJETA = AQUI / "publico" / "tarjeta.png"
 ESTILO = AQUI / "publico" / "estilo.css"
+MARCA = AQUI / "marca.json"        # la escribe web/marca.py (#48)
 CABECERAS_FICHERO = AQUI / "cabeceras"
 
 # Las cabeceras HTTP de la página (#12). web/cabeceras tiene que llevar exactamente
@@ -571,7 +573,9 @@ def setas():
 #
 # La imagen de Open Graph (1200 × 630, PNG: las redes no aceptan SVG). Sale de
 # lo mismo que la cabecera: el color de la superficie, las setas y el arranque
-# de la red, con los colores y trazos de estilo.css. Sin texto: el título y la
+# de la red, con los colores y trazos de estilo.css. A la izquierda, la marca
+# (#48): «Asociación Mycelium» sobre el suelo, y la «y» que sigue bajo tierra
+# como hifa. Sus contornos vienen ya aplanados de marca.json. El título y la
 # frase van en og:title y og:description.
 
 T_ANCHO, T_ALTO = 1200, 630
@@ -579,12 +583,14 @@ E = 1.2                     # los 1000 de ancho del viewBox ocupan los 1200 px
 SUELO = 380                 # primera fila de tierra
 SUBFILAS = 4                # muestras verticales por fila al rellenar
 MAX_TARJETA = 300 * 1024    # lo que aceptan WhatsApp y compañía
+M_X, M_ANCHO = 72, 560      # dónde empieza la marca y cuánto ocupa «Mycelium»; su base, en SUELO
 FIRMA_PNG = b"\x89PNG\r\n\x1a\n"
-ALT_TARJETA = "Setas oscuras sobre la superficie de la asociación y, bajo tierra, los primeros filamentos de su red."
+ALT_TARJETA = ("«Asociación Mycelium» sobre la superficie, con la «y» que sigue bajo tierra como una raíz; "
+               "a su lado, setas oscuras y los primeros filamentos de su red.")
 
 
 def estilo_tarjeta():
-    """Colores (--superficie, --tierra, --hifa) y, por generación, (grosor, opacidad) de la red."""
+    """Colores (--superficie, --tierra, --hifa, --tinta) y, por generación, (grosor, opacidad) de la red."""
     try:
         css = ESTILO.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -592,7 +598,7 @@ def estilo_tarjeta():
     raiz = re.search(r":root\s*\{(.*?)\}", css, re.S)
     variables = dict((k, v.strip()) for k, v in re.findall(r"--([\w-]+):\s*([^;]+);", raiz.group(1))) if raiz else {}
     colores = {}
-    for nombre in ("superficie", "tierra", "hifa"):
+    for nombre in ("superficie", "tierra", "hifa", "tinta"):
         valor, vistos = variables.get(nombre, ""), set()
         while (m := re.fullmatch(r"var\(--([\w-]+)\)", valor)) and m.group(1) not in vistos:
             vistos.add(m.group(1))
@@ -694,6 +700,53 @@ def cubre_relleno(pts, cob):
             cob[k] = c
 
 
+def cubre_contornos(contornos, cob):
+    """Cobertura de una letra: todos sus contornos a la vez y con la regla no nula,
+    como las fuentes, para que los huecos (el ojo de la «e», el de la «o») queden
+    vacíos y los trazos que se solapan (los de la «M») no."""
+    aristas = [(c[k], c[(k + 1) % len(c)]) for c in contornos for k in range(len(c))]
+    aristas = [(a, b) for a, b in aristas if a[1] != b[1]]
+    if not aristas:
+        return
+    ys = [p[1] for c in contornos for p in c]
+    j0, j1 = max(0, math.floor(min(ys))), min(T_ALTO - 1, math.ceil(max(ys)))
+    propia = {}
+    for j in range(j0, j1 + 1):
+        for s in range(SUBFILAS):
+            yy = j + (s + 0.5) / SUBFILAS
+            cruces = sorted((x0 + (yy - y0) * (x1 - x0) / (y1 - y0), 1 if y1 > y0 else -1)
+                            for (x0, y0), (x1, y1) in aristas if min(y0, y1) <= yy < max(y0, y1))
+            vueltas, desde = 0, None
+            for x, sentido in cruces:
+                antes, vueltas = vueltas, vueltas + sentido
+                if antes == 0 and vueltas != 0:
+                    desde = x
+                elif antes != 0 and vueltas == 0:
+                    xa, xb = max(desde, 0.0), min(x, float(T_ANCHO))
+                    for i in range(math.floor(xa), min(math.ceil(xb), T_ANCHO)):
+                        tramo = min(xb, i + 1) - max(xa, i)
+                        if tramo > 0:
+                            propia[(i, j)] = propia.get((i, j), 0.0) + tramo / SUBFILAS
+    for k, c in propia.items():
+        c = min(c, 1.0)
+        if c > cob.get(k, 0.0):
+            cob[k] = c
+
+
+def lee_marca():
+    """Los contornos de la marca (marca.json): letras e hifa, en unidades de la fuente."""
+    try:
+        marca = json.loads(MARCA.read_text(encoding="utf-8"))
+        letras, hifa, ancho = marca["letras"], marca["hifa"], float(marca["ancho"])
+    except FileNotFoundError:
+        para(f"no encuentro {MARCA}; la tarjeta la necesita (se escribe con web/marca.py)")
+    except (ValueError, KeyError, TypeError):
+        para(f"{MARCA} no tiene la forma que escribe web/marca.py")
+    if not letras or not hifa or ancho <= 0:
+        para(f"{MARCA} está vacío")
+    return letras, hifa, ancho
+
+
 def cubre_trazo(pts, grosor, cob):
     """Cobertura de un trazo: cada segmento, una cápsula con el borde suave de 1 px."""
     r = grosor / 2 + 0.5
@@ -748,6 +801,19 @@ def dibuja_tarjeta(semilla):
             pts = [(E * x, SUELO + E * y) for x, y in pts]
             cubre_trazo(pts + pts[:1] if cerrada else pts, E * w * p, cob)
         mezcla(lienzo, cob, hifa, o * p)
+
+    # La marca: las letras sobre el suelo y, bajo él, la hifa que sale de la «y».
+    letras, raices, ancho = lee_marca()
+    e = M_ANCHO / ancho
+    a_tarjeta = lambda c: [(M_X + e * x, SUELO + e * y) for x, y in c]
+    for letra in letras:
+        cob = {}
+        cubre_contornos([a_tarjeta(c) for c in letra], cob)
+        mezcla(lienzo, {k: v for k, v in cob.items() if k[1] < SUELO}, colores["tinta"], 1.0)
+    cob = {}
+    for c in raices:
+        cubre_relleno(a_tarjeta(c), cob)
+    mezcla(lienzo, {k: v for k, v in cob.items() if k[1] >= SUELO}, hifa, 1.0)
     return lienzo
 
 
