@@ -1,4 +1,5 @@
 """La página: con las mismas fuentes sale igual, nunca se escribe en el web/publico/ real y no promete el voto de cada cargo (D37)."""
+import re
 import subprocess
 
 import pytest
@@ -82,3 +83,81 @@ def test_un_cambio_de_documentos_que_nombra_el_voto_de_cada_cargo_se_publica(doc
                    cwd=documentos, check=True, capture_output=True)
     genera.main()
     assert "D37 no publica el voto de cada cargo" in (publico / "index.html").read_text(encoding="utf-8")
+
+
+# ---------- Llega cuando (#53) ----------
+
+SIN_DATOS = ("cuentas", "decisiones", "propuestas", "datos")
+LINEA_LLEGA = r'\s*<h2>[^<]*</h2>\n      <!--G:llega--><p class="menor llega"><strong>Llega cuando:</strong> '
+
+
+def secciones(publico):
+    """El cuerpo de cada <section> de la página generada, por su id."""
+    html = (publico / "index.html").read_text(encoding="utf-8")
+    return dict(re.findall(r'<section id="([a-z-]+)">(.*?)</section>', html, re.S))
+
+
+def test_llega_cuando_bajo_el_titulo_de_cada_seccion_sin_datos(documentos, publico):
+    genera.main()
+    cuerpos = secciones(publico)
+    for id_ in SIN_DATOS:
+        cuerpo = cuerpos[id_]
+        assert cuerpo.count("Llega cuando:") == 1, id_
+        assert re.match(LINEA_LLEGA, cuerpo), id_
+        assert genera.LLEGA_CUANDO[id_][0] in cuerpo, id_
+    for id_ in ("a-la-vista", "invitacion"):
+        assert "Llega cuando:" not in cuerpos[id_], id_
+    assert (publico / "index.html").read_text(encoding="utf-8").count("Llega cuando:") == 4
+    assert "Llega cuando" not in (publico / "privacidad.html").read_text(encoding="utf-8")
+    genera.main()
+    assert (publico / "index.html").read_text(encoding="utf-8").count("Llega cuando:") == 4
+
+
+def test_llega_cuando_desaparece_cuando_la_seccion_tiene_datos(documentos, publico):
+    ruta = publico / "index.html"
+    html, n = re.subn(r'\n[ \t]*<div class="hueco" hidden><!--[^\n]*Issue #3\.[^\n]*</div>', "",
+                      ruta.read_text(encoding="utf-8"))
+    assert n == 1
+    ruta.write_text(html, encoding="utf-8")
+    genera.main()
+    cuerpos = secciones(publico)
+    assert "Llega cuando:" not in cuerpos["datos"]
+    for id_ in ("cuentas", "decisiones", "propuestas"):
+        assert cuerpos[id_].count("Llega cuando:") == 1, id_
+
+
+def test_llega_cuando_para_si_una_seccion_sin_datos_no_lo_dice(documentos, publico, monkeypatch):
+    monkeypatch.setattr(genera, "LLEGA_CUANDO", {k: v for k, v in genera.LLEGA_CUANDO.items() if k != "propuestas"})
+    antes = instantanea(publico)
+    with pytest.raises(SystemExit, match="no dice cuándo llegan"):
+        genera.main()
+    assert instantanea(publico) == antes
+
+
+def test_llega_cuando_para_si_habla_de_una_seccion_que_no_esta(documentos, publico, monkeypatch):
+    monkeypatch.setitem(genera.LLEGA_CUANDO, "no-existe", ("algo", ["#2"]))
+    antes = instantanea(publico)
+    with pytest.raises(SystemExit, match="no está en la página"):
+        genera.main()
+    assert instantanea(publico) == antes
+
+
+def test_llega_cuando_enlaza_cada_referencia():
+    assert 'href="https://github.com/asociacionmycelium/transparencia/blob/main/docs/01-vision-y-decisiones.md"' in genera.referencia("D25")
+    assert 'href="https://github.com/asociacionmycelium/transparencia/issues/5"' in genera.referencia("#5")
+    assert 'href="https://github.com/asociacionmycelium/votaciones/issues/7"' in genera.referencia("votaciones#7")
+    with pytest.raises(SystemExit):
+        genera.referencia("D-25")
+    decisiones = (RAIZ / "docs" / "01-vision-y-decisiones.md").read_text(encoding="utf-8")
+    for _, refs in genera.LLEGA_CUANDO.values():
+        for ref in refs:
+            if re.fullmatch(r"D\d+", ref):
+                assert f"| {ref} |" in decisiones, ref
+
+
+def test_llega_cuando_no_promete_fechas():
+    for id_, (texto, _) in genera.LLEGA_CUANDO.items():
+        assert not re.search(r"\d", texto), id_
+        assert not any(mes in texto.lower() for mes in genera.MESES), id_
+        assert texto[:1].islower(), id_
+        assert not texto.endswith("."), id_

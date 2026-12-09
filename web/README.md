@@ -63,13 +63,14 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 | Sección | Fuente | Hoy |
 |---|---|---|
 | Superficie (titular y tres tramos) | `documentos/manifiesto.md` | Real |
-| Estado del registro | `ESTADO` en `genera.py`, lo único escrito a mano | Constituida; inscripción en trámite |
+| Estado del registro | `ESTADO` en `genera.py`, escrito a mano | Constituida; inscripción en trámite |
 | A la vista de todos | `manifiesto.md` y `git log` de `documentos` | Real: últimos cambios con fecha, qué cambió y firma, comprobada contra `firmantes`; sin autor |
 | Cuentas | ERP (D25) | Vacía; hueco #2 |
 | Decisiones: acuerdos | `votaciones` (D37); qué se publica, P-006 | Vacía; hueco #4 |
 | Decisiones: asuntos abiertos | `documentos/junta/pendientes.md` | Real, agrupados por estado (#52). Si pasan al ERP, se decide en #4 |
 | Propuestas | Lo que entregue la plataforma donde se vote (D37, doc 04) | Vacía; hueco #5 |
 | Datos | Lotes del ERP | Vacía; hueco #3 |
+| «Llega cuando» (Cuentas, Decisiones, Propuestas, Datos) | `LLEGA_CUANDO` en `genera.py`, escrito a mano: lo que falta y la decisión o la issue donde consta (#53) | Bajo el título de cada sección mientras tiene su hueco oculto. Cuando se quita el hueco, desaparece sola |
 | Una invitación | `manifiesto.md` | Real; el correo de contacto lo valida la Junta (P-012) |
 | Red de filamentos | Sin lotes: un filamento por seta, sembrado con el nombre, que se afina y se apaga hacia abajo | Con lotes, la huella del último (#2) |
 | El suelo | `SETAS` en `genera.py`: las setas sobre una franja de tierra con el arranque de cada filamento | Se queda al pie de la pantalla mientras se lee la superficie y se asienta al llegar (`sticky`, sin animación, #10). Desde 88rem bajan las setas con él; más estrecho, solo la línea del suelo, para no tapar el texto |
@@ -84,6 +85,7 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 - La red de filamentos también para el generador: cada seta tiene su filamento, ninguna rama empieza a crecer antes de que su madre llegue a donde nace y ningún punto se sale de la franja de la red.
 - `privacidad.md` tiene que llevar exactamente las secciones de `SECCIONES_PRIVACIDAD`, en ese orden y con texto, y estar en el historial de `documentos`; si no, el generador se para. Un texto sin subir no se publica.
 - Ningún hueco a la vista: si un `class="hueco"` pierde `hidden`, el generador se para.
+- Cada sección con un hueco oculto lleva bajo su título la línea «Llega cuando» de `LLEGA_CUANDO`: lo que falta y dónde consta (una decisión de `docs/01` o una issue), sin fechas ni compromisos. Si a una sección con hueco le falta su línea, o `LLEGA_CUANDO` nombra una sección que no está, el generador se para (#53).
 - Ni el voto de cada cargo ni quién se apartó (D37): si el texto escrito a mano de una página, fuera de los bloques `<!--G:…-->`, lo promete, el generador se para. Lo que llega de `documentos` no se mira: es el registro de la Junta (#51).
 - Lo que sale de `documentos` se dice desde fuera: «este repositorio» en `pendientes.md` sale en la página como «el repositorio documentos» (`desde_fuera` en `genera.py`, #6).
 - Los asuntos de la Junta salen agrupados por estado, en el orden en que aparece cada estado en `pendientes.md`, con la cuenta en cada grupo y abierto solo «en orden del día» (`ESTADO_ABIERTO` en `genera.py`); un estado nuevo crea su grupo solo. Lo que va entre paréntesis en el estado sale bajo el asunto. Cada asunto tiene su dirección (`#p-001`). Un id que no sea `P-` y cifras, un id repetido o un asunto sin estado paran el generador (#52).
