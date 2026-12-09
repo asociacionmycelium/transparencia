@@ -220,3 +220,19 @@ def test_llega_cuando_no_promete_fechas():
         assert not any(mes in texto.lower() for mes in genera.MESES), id_
         assert texto[:1].islower(), id_
         assert not texto.endswith("."), id_
+
+
+# El noindex se queda hasta que la Junta vea el texto de privacidad (D33, P-012). Cuando lo
+# decida y se quite de las plantillas, este test se quita en el mismo commit (#59).
+NOINDEX = '<meta name="robots" content="noindex">'
+
+
+@pytest.mark.parametrize("nombre", ["index.html", "privacidad.html"])
+def test_las_plantillas_llevan_el_noindex(nombre):
+    assert NOINDEX in (RAIZ / "web" / "publico" / nombre).read_text(encoding="utf-8"), nombre
+
+
+def test_las_paginas_generadas_llevan_el_noindex(documentos, contenido):
+    genera.main()
+    for nombre in ("index.html", "privacidad.html"):
+        assert NOINDEX in (contenido / nombre).read_text(encoding="utf-8"), nombre
