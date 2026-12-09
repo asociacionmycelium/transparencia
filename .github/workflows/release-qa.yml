@@ -2,6 +2,10 @@
 # al mismo digest que imagen.yml publicó como sha-<7>, crea una prerelease y escribe en los
 # manifiestos de QA la versión y el digest. QA solo se ve en la red local.
 #
+# Desde D38 (#54) también genera el contenido de documentos con esta versión, lo prueba antes de
+# entrar en GHCR, lo publica como transparencia-contenido y escribe los dos digests en el mismo
+# commit del GitOps.
+#
 #   push a main  -> imagen.yml   -> sha-<7>
 #   ESTE         -> vX.Y.Z       -> overlay de QA (newTag + digest)
 #   release-prod -> mismo digest -> overlay de prod, con la comprobación de QA en verde
@@ -33,6 +37,7 @@ concurrency:
 
 env:
   IMAGEN: ghcr.io/asociacionmycelium/transparencia-web
+  CONTENIDO: ghcr.io/asociacionmycelium/transparencia-contenido
   # Ruta dentro del repositorio GitOps. El bump busca la imagen por nombre Y por esta ruta: si
   # alguna deja de casar, se para con error (no sale en verde sin desplegar).
   QA: gitops/transparencia/overlays/qa/kustomization.yaml
@@ -74,18 +79,17 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Lo que sube regenera no lanza el workflow pagina, así que la comprobación se repite aquí:
-      # no se lleva a QA una página que no coincide con documentos.
-      - name: La página está al día con documentos
-        working-directory: transparencia
+      # D38: el contenido se genera de nuevo con esta versión y va al mismo commit del GitOps.
+      # Genera y prueba antes de entrar en GHCR: aquí no hay ninguna sesión abierta.
+      - name: Contenido de documentos con esta versión
+        id: contenido
         env:
           MYCELIUM_DOCUMENTOS: ${{ github.workspace }}/documentos
-        run: |
-          python3 -B web/genera.py
-          if ! git diff --quiet -- web/publico; then
-            git diff --stat -- web/publico
-            echo "::error::web/publico no está al día con documentos: lanza regenera y vuelve a intentarlo"; exit 1
-          fi
+        run: python3 -B transparencia/web/contenido.py genera --codigo transparencia --version "$VERSION" --salida "$RUNNER_TEMP/contenido"
+      - name: Prueba el contenido con la imagen de este commit
+        env:
+          MYCELIUM_DOCUMENTOS: ${{ github.workspace }}/documentos
+        run: WEB_PRUEBA="$IMAGEN:$ETIQUETA" bash transparencia/web/imagen/contenido.sh --solo-prueba "$RUNNER_TEMP/contenido" transparencia
 
       - name: Entra en GHCR
         env:
@@ -115,6 +119,13 @@ jobs:
           echo "DIGEST=$digest" >> "$GITHUB_ENV"
           printf -- '- **imagen** %s → %s (%s)\n' "\`$IMAGEN:$ETIQUETA\`" "\`$VERSION\`" "$arqs" >> "$GITHUB_STEP_SUMMARY"
           printf -- '- **digest** %s\n' "\`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publica el contenido
+        env:
+          ETIQUETA: ${{ steps.contenido.outputs.etiqueta }}
+          CODIGO_SHA: ${{ steps.contenido.outputs.revision }}
+          DOCUMENTOS_SHA: ${{ steps.contenido.outputs.documentos }}
+        run: bash transparencia/web/imagen/contenido.sh --publica "$RUNNER_TEMP/contenido"
 
       - name: Sale de GHCR
         if: always()
@@ -150,10 +161,8 @@ jobs:
         if: vars.ENABLE_BUMP == 'true'
         run: |
           set -euo pipefail
-          if [ ! -f "$QA" ] || [ "$(yq '[.images[] | select(.name == strenv(IMAGEN))] | length' "$QA")" != 1 ]; then
-            echo "::error::no encuentro la imagen en el overlay de QA: ¿ha cambiado la ruta o el nombre?"; exit 1
-          fi
-          yq -i '(.images[] | select(.name == strenv(IMAGEN))) |= (.newTag = strenv(VERSION) | .digest = strenv(DIGEST))' "$QA"
+          python3 -B transparencia/web/contenido.py escribe --overlay "$QA" --entorno qa --imagen "$IMAGEN" --etiqueta "$VERSION" --digest "$DIGEST"
+          python3 -B transparencia/web/contenido.py escribe --overlay "$QA" --entorno qa --imagen "$CONTENIDO" --etiqueta "$ETIQUETA_CONTENIDO" --digest "$DIGEST_CONTENIDO"
           cd gitops
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -161,7 +170,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "- **QA** ya estaba en $VERSION" >> "$GITHUB_STEP_SUMMARY"; exit 0
           fi
-          git commit -q -m "transparencia: $VERSION a QA"
+          git commit -q -m "transparencia: $VERSION a QA (contenido $ETIQUETA_CONTENIDO)"
           # Sin salida: git push imprime el remoto, y el nombre del repositorio no se publica.
           if ! git push -q >/dev/null 2>&1; then
             echo "::error::no se pudo subir el bump de QA"; exit 1
