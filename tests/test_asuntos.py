@@ -80,18 +80,19 @@ def test_cada_asunto_tiene_su_direccion(documentos):
     (FILAS + [("X-1", "Un asunto con un id raro.", "pendiente")], "no es P-NNN"),
     (FILAS + [("P-107", "Un asunto sin estado.", "")], "no tiene estado"),
 ], ids=["id-repetido", "id-mal-formado", "estado-vacio"])
-def test_para_sin_escribir_nada(documentos, publico, filas, mensaje):
+def test_para_sin_escribir_nada(documentos, publico, contenido, filas, mensaje):
     escribe_pendientes(documentos, filas)
     antes = instantanea(publico)
     with pytest.raises(SystemExit, match=mensaje):
         genera.main()
     assert instantanea(publico) == antes
+    assert not contenido.exists()
 
 
-def test_la_pagina_sale_con_los_grupos(documentos, publico):
+def test_la_pagina_sale_con_los_grupos(documentos, contenido):
     escribe_pendientes(documentos)
     genera.main()
-    html = (publico / "index.html").read_text(encoding="utf-8")
+    html = (contenido / "index.html").read_text(encoding="utf-8")
     bloque = html[html.index("<!--G:asuntos-->"):html.index("<!--/G:asuntos-->")]
     assert '<details class="asuntos-grupo"' in bloque
     assert "<script" not in html

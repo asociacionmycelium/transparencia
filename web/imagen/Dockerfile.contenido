@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Imagen de contenido de la página (D38, #54). Contexto de construcción: el directorio que escribe
+# genera.py con documentos (index.html, privacidad.html y tarjeta.png).
+#
+# La usa el despliegue para copiar /contenido a /srv/contenido, donde lo sirve la imagen de código.
+# Tiene la misma base que la imagen de código: sus capas ya están en los nodos y trae cp.
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+COPY . /contenido/
