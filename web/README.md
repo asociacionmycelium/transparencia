@@ -133,7 +133,7 @@ Las pone el servidor de la imagen (#15), que las toma de `cabeceras` y las compr
 | `X-Content-Type-Options` | `nosniff` | El navegador no adivina el tipo de un fichero |
 | `Cache-Control`, solo en `/fuentes/*` | `public, max-age=31536000, immutable` | Las fuentes no cambian: se descargan una vez |
 
-Lo que sirve Cloudflare en prod puede llevar ese script de más, con el nonce de la respuesta. El resto del HTML es idéntico a `web/publico/index.html`.
+Lo que sirve Cloudflare en prod puede llevar ese script de más, con el nonce de la respuesta. El resto del HTML es idéntico al `index.html` del contenido generado: el de la imagen `transparencia-contenido` del entorno, el mismo que deja `genera.py` en `web/contenido/` con esa versión y ese commit de `documentos`.
 
 Con `<meta http-equiv>` en la página se perdería casi todo: HSTS no vale en una meta, `X-Content-Type-Options` y la caché de las fuentes tampoco, una CSP en `<meta>` no admite `frame-ancestors` y Cloudflare no lee el nonce de ahí. Por eso van en el servidor.
 
@@ -191,7 +191,7 @@ python3 web/imagen/comprueba.py http://127.0.0.1:8080 --contenido web/contenido
 
 `comprueba.py` pide la raíz, `privacidad.html`, una fuente y una ruta que no existe. Compara cada cabecera con `cabeceras`, comprueba que el nonce cambia en cada petición, que no hay cookies y que el servidor no dice su versión. Vale igual contra QA desde la red local. Contra prod no vale tal cual, porque Cloudflare añade su script de detección de bots y sus cookies `__cf_bm` y `cf_clearance` (D33).
 
-**En GitHub** lo hace `.github/workflows/imagen.yml`. En cada pull request construye la imagen, la genera el contenido, arranca como en el clúster (solo lectura, uid 101, sin capacidades, con el contenido montado), pasa `comprueba.py` y comprueba que los logs no guardan ni la IP, ni el `User-Agent`, ni el `Referer`, ni la query. En cada push a `main`, y cuando se lanza a mano, hace lo mismo y además publica la imagen multiarquitectura como `sha-<7 primeros del commit>`. No despliega: a QA se llega con una release `vX.Y.Z` y a prod con `release-prod`, que promocionan el mismo digest sin reconstruir (D32).
+**En GitHub** lo hace `.github/workflows/imagen.yml`. En cada pull request construye la imagen, genera el contenido y la arranca como en el clúster (solo lectura, uid 101, sin capacidades, con el contenido montado), pasa `comprueba.py` y comprueba que los logs no guardan ni la IP, ni el `User-Agent`, ni el `Referer`, ni la query. En cada push a `main`, y cuando se lanza a mano, hace lo mismo y además publica la imagen multiarquitectura como `sha-<7 primeros del commit>`. No despliega: a QA se llega con una release `vX.Y.Z` y a prod con `release-prod`, que promocionan el mismo digest sin reconstruir (D32).
 
 ### Llevar a QA
 
