@@ -11,15 +11,15 @@ guion a partir de las fuentes reales, nunca a mano:
   tarjeta (y publico/tarjeta.png)       publico/estilo.css, las setas, la red y marca.json
   privacidad (en publico/privacidad.html)   documentos/privacidad.md (#26)
   pie (en las dos páginas)              PIE, aquí
+  llega (en cada sección sin datos)     LLEGA_CUANDO, aquí (#53)
 
-El único dato escrito aquí es ESTADO (constitución e inscripción), porque no
-tiene otra fuente. La maqueta de demo/ es la guía de diseño y no se toca: lo
+Los únicos datos escritos aquí son ESTADO (constitución e inscripción) y LLEGA_CUANDO (qué falta en cada sección sin datos y dónde consta), porque no tienen otra fuente. La maqueta de demo/ es la guía de diseño y no se toca: lo
 que aquí falta (cuentas, acuerdos, propuestas, datos) está allí con datos de
 ejemplo, y llega a esta página cuando haya datos de verdad (issues #2 a #5).
 
 Las firmas de documentos se comprueban contra las claves de web/firmantes, y el
 guion se para si una fuente cambia de forma, si una seta se queda sin filamento
-o si un hueco (class="hueco") pierde hidden, si el texto escrito a mano de una página promete el voto de cada cargo o quién se apartó (D37), si la página lleva algo que la CSP de web/cabeceras bloquearía o si web/cabeceras no lleva exactamente las cabeceras de CABECERAS: mejor no publicar que publicar algo roto.
+o si un hueco (class="hueco") pierde hidden, si una sección con hueco no dice cuándo llegan sus datos, si el texto escrito a mano de una página promete el voto de cada cargo o quién se apartó (D37), si la página lleva algo que la CSP de web/cabeceras bloquearía o si web/cabeceras no lleva exactamente las cabeceras de CABECERAS: mejor no publicar que publicar algo roto.
 
 La página no lleva JavaScript: lo que haya que calcular se calcula aquí.
 
@@ -46,6 +46,8 @@ PRIVACIDAD = AQUI / "publico" / "privacidad.html"
 FIRMANTES = AQUI / "firmantes"
 DOCUMENTOS = Path(os.environ.get("MYCELIUM_DOCUMENTOS", AQUI.parent.parent / "documentos")).resolve()
 GITHUB_DOCUMENTOS = "https://github.com/asociacionmycelium/documentos"
+GITHUB_TRANSPARENCIA = "https://github.com/asociacionmycelium/transparencia"
+GITHUB_VOTACIONES = "https://github.com/asociacionmycelium/votaciones"
 NOMBRE = "Asociación Mycelium"
 URL = "https://asociacionmycelium.org/"   # dominio previsto (doc 07); si #15 decide otro, se cambia aquí
 TARJETA = AQUI / "publico" / "tarjeta.png"
@@ -71,9 +73,16 @@ CABECERAS = {
     },
 }
 
-# Estado del registro. Es lo único que se escribe a mano: cambia cuando el
+# Estado del registro. Con LLEGA_CUANDO, es lo único que se escribe a mano: cambia cuando el
 # Registro Nacional de Asociaciones resuelva (ver docs/07-landing.md).
 ESTADO = dict(constituida="2026-11-09", inscrita=None)
+# La otra cosa escrita a mano: qué falta en cada sección sin datos y dónde consta (#53).
+LLEGA_CUANDO = {
+    "cuentas": ("haya cuenta bancaria y el sistema contable esté en marcha", ["D25"]),
+    "decisiones": ("la plataforma votaciones entregue los acuerdos", ["D37", "votaciones#7"]),
+    "propuestas": ("se decida dónde se hace la votación ciudadana", ["D37", "#5"]),
+    "datos": ("haya cuentas que descargar", ["#2", "#3"]),
+}
 
 N_CAMBIOS = 8
 MESES = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
@@ -957,6 +966,55 @@ def comprobar_votos(html, ruta):
         para(f"{ruta.name} dice «{m.group(0)}», y la página no publica el voto de cada cargo ni quién se apartó (D37): cambia ese texto de la plantilla")
 
 
+# ---------- Llega cuando (#53) ----------
+
+def referencia(ref):
+    """El enlace de una referencia de LLEGA_CUANDO: Dnn a docs/01, #n a una issue de aquí, votaciones#n a una de votaciones."""
+    if re.fullmatch(r"D\d+", ref):
+        url = f"{GITHUB_TRANSPARENCIA}/blob/main/docs/01-vision-y-decisiones.md"
+    elif m := re.fullmatch(r"#(\d+)", ref):
+        url = f"{GITHUB_TRANSPARENCIA}/issues/{m.group(1)}"
+    elif m := re.fullmatch(r"votaciones#(\d+)", ref):
+        url = f"{GITHUB_VOTACIONES}/issues/{m.group(1)}"
+    else:
+        para(f"no sé enlazar la referencia «{ref}» de LLEGA_CUANDO")
+    return f'<a href="{url}">{escape(ref)}</a>'
+
+
+def con_llega_cuando(html):
+    """La página con la línea «Llega cuando» bajo el <h2> de cada sección sin datos (#53).
+
+    Sin datos quiere decir que la sección lleva su hueco oculto (class="hueco" hidden):
+    cuando lo pierda, la línea deja de salir. Las líneas de una pasada anterior se
+    quitan antes, así que con las mismas fuentes sale lo mismo.
+    """
+    html = re.sub(r"\n[ \t]*<!--G:llega-->.*?<!--/G:llega-->", "", html)
+    secciones = list(re.finditer(r'<section id="([a-z-]+)">(.*?)</section>', html, re.S))
+    ids = {m.group(1) for m in secciones}
+    for id_ in LLEGA_CUANDO:
+        if id_ not in ids:
+            para(f"LLEGA_CUANDO habla de una sección que no está en la página: «{id_}»")
+    partes, desde = [], 0
+    for m in secciones:
+        id_, cuerpo = m.group(1), m.group(2)
+        if not re.search(r'class="hueco"\s+hidden', cuerpo):
+            continue
+        if id_ not in LLEGA_CUANDO:
+            para(f"la sección «{id_}» no tiene datos y no dice cuándo llegan: falta en LLEGA_CUANDO")
+        titulo = re.match(r"\s*<h2>.*?</h2>", cuerpo)
+        if not titulo:
+            para(f"la sección «{id_}» no empieza por su título <h2>: no sé dónde poner «Llega cuando»")
+        texto, refs = LLEGA_CUANDO[id_]
+        enlaces = ", ".join(referencia(r) for r in refs)
+        corte = m.start(2) + titulo.end()
+        partes.append(html[desde:corte])
+        partes.append(f'\n      <!--G:llega--><p class="menor llega"><strong>Llega cuando:</strong> '
+                      f"{escape(texto)} ({enlaces}).</p><!--/G:llega-->")
+        desde = corte
+    partes.append(html[desde:])
+    return "".join(partes)
+
+
 # ---------- Cabeceras y CSP ----------
 
 def comprobar_cabeceras():
@@ -1101,6 +1159,7 @@ def main():
     # La imagen se genera antes de escribir nada: si un invariante para, no queda nada a medias.
     png, crudo = tarjeta(semilla)
     html = rellenar(PAGINA, bloques)
+    html = con_llega_cuando(html)
     html_privacidad = rellenar(PRIVACIDAD, bloques_privacidad)
     css = css_con_red(ESTILO.read_text(encoding="utf-8"), reglas_red)
     for h, ruta in ((html, PAGINA), (html_privacidad, PRIVACIDAD)):
