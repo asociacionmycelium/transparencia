@@ -24,3 +24,6 @@ CLAUDE.local.md
 .venv/
 __pycache__/
 .pytest_cache/
+
+# Contenido que genera web/genera.py con documentos (D38): se publica aparte, no se versiona
+web/contenido/

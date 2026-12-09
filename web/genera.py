@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rellena web/publico/index.html con lo que existe de verdad hoy.
+"""Escribe el contenido de la página con lo que existe de verdad hoy.
 
 Todo lo que hay entre <!--G:nombre--> y <!--/G:nombre--> lo escribe este
 guion a partir de las fuentes reales, nunca a mano:
@@ -8,10 +8,18 @@ guion a partir de las fuentes reales, nunca a mano:
   cambios                              git log de documentos (sin autor)
   asuntos                              documentos/junta/pendientes.md
   red, setas (y el final de publico/estilo.css)   la red de filamentos (sin lotes todavía)
-  tarjeta (y publico/tarjeta.png)       publico/estilo.css, las setas, la red y marca.json
-  privacidad (en publico/privacidad.html)   documentos/privacidad.md (#26)
+  tarjeta (y tarjeta.png)               publico/estilo.css, las setas, la red y marca.json
+  privacidad (en privacidad.html)       documentos/privacidad.md (#26)
   pie (en las dos páginas)              PIE, aquí
   llega (en cada sección sin datos)     LLEGA_CUANDO, aquí (#53)
+
+Código y contenido van por separado (D38, #54). El contenido (index.html y
+privacidad.html rellenos, y tarjeta.png) va a web/contenido/, que no se versiona,
+o al directorio de --salida; se publica aparte. En web/publico/ queda el código:
+las plantillas publico/index.html y publico/privacidad.html, que este guion deja
+con todas las marcas vacías (<!--G:x--><!--/G:x-->), y el tramo /*G:red*/ de
+publico/estilo.css, que solo depende de este guion y se sigue escribiendo allí.
+Así web/publico/ no cambia cuando cambia documentos.
 
 Los únicos datos escritos aquí son ESTADO (constitución e inscripción) y LLEGA_CUANDO (qué falta en cada sección sin datos y dónde consta), porque no tienen otra fuente. La maqueta de demo/ es la guía de diseño y no se toca: lo
 que aquí falta (cuentas, acuerdos, propuestas, datos) está allí con datos de
@@ -20,12 +28,15 @@ ejemplo, y llega a esta página cuando haya datos de verdad (issues #2 a #5).
 Las firmas de documentos se comprueban contra las claves de web/firmantes, y el
 guion se para si una fuente cambia de forma, si una seta se queda sin filamento
 o si un hueco (class="hueco") pierde hidden, si una sección con hueco no dice cuándo llegan sus datos, si el texto escrito a mano de una página promete el voto de cada cargo o quién se apartó (D37), si la página lleva algo que la CSP de web/cabeceras bloquearía o si web/cabeceras no lleva exactamente las cabeceras de CABECERAS: mejor no publicar que publicar algo roto.
+También se para si una marca de una plantilla no queda vacía o no está en la página generada.
 
 La página no lleva JavaScript: lo que haya que calcular se calcula aquí.
 
 Uso: python3 web/genera.py   (solo biblioteca estándar; se puede repetir)
+     python3 web/genera.py --salida /otro/directorio
      MYCELIUM_DOCUMENTOS=/ruta/a/documentos python3 web/genera.py
 """
+import argparse
 import hashlib
 import json
 import math
@@ -50,7 +61,8 @@ GITHUB_TRANSPARENCIA = "https://github.com/asociacionmycelium/transparencia"
 GITHUB_VOTACIONES = "https://github.com/asociacionmycelium/votaciones"
 NOMBRE = "Asociación Mycelium"
 URL = "https://asociacionmycelium.org/"   # dominio previsto (doc 07); si #15 decide otro, se cambia aquí
-TARJETA = AQUI / "publico" / "tarjeta.png"
+TARJETA = "tarjeta.png"            # va en el directorio de salida, nunca en publico/
+SALIDA = AQUI / "contenido"        # el contenido, por defecto (en .gitignore; D38)
 ESTILO = AQUI / "publico" / "estilo.css"
 MARCA = AQUI / "marca.json"        # la escribe web/marca.py (#48)
 CABECERAS_FICHERO = AQUI / "cabeceras"
@@ -901,10 +913,11 @@ def crudo_png(ruta):
         return None
 
 
-def escribe_tarjeta(datos, crudo):
-    """Escribe la tarjeta solo si cambian sus píxeles: otra versión de zlib no deja un diff sin cambio real."""
-    if crudo_png(TARJETA) != crudo:
-        TARJETA.write_bytes(datos)
+def escribe_tarjeta(datos, crudo, salida):
+    """Escribe la tarjeta en salida solo si cambian sus píxeles respecto a la que ya hay allí: otra versión de zlib no deja un cambio sin cambio real."""
+    ruta = Path(salida) / TARJETA
+    if crudo_png(ruta) != crudo:
+        ruta.write_bytes(datos)
 
 
 def bloque_tarjeta(titular):
@@ -1140,7 +1153,34 @@ def cumple_csp(html, css):
 
 # ---------- Montaje ----------
 
-def main():
+MARCA_G = re.compile(r"(<!--G:([\w-]+)-->)(.*?)(<!--/G:\2-->)", re.S)
+LINEA_LLEGA = re.compile(r"\n[ \t]*<!--G:llega-->.*?<!--/G:llega-->", re.S)
+
+
+def plantilla_vacia(html):
+    """La plantilla con todas las marcas vacías (<!--G:x--><!--/G:x-->), sin las líneas «Llega cuando» (las pone con_llega_cuando)."""
+    return MARCA_G.sub(lambda m: m.group(1) + m.group(4), LINEA_LLEGA.sub("", html))
+
+
+def comprobar_plantilla(plantilla, html, ruta):
+    """Para si una marca de la plantilla no ha quedado vacía o no está en la página generada (D38, #54)."""
+    marcas = MARCA_G.findall(plantilla)
+    if not marcas:
+        para(f"la plantilla {ruta.name} no tiene ninguna marca <!--G:…-->")
+    llenas = [nombre for _, nombre, contenido, _ in marcas if contenido]
+    if llenas:
+        para(f"la plantilla {ruta.name} lleva contenido en las marcas {', '.join(llenas)}: tienen que quedar vacías")
+    faltan = [nombre for _, nombre, _, _ in marcas
+              if not re.search(rf"<!--G:{re.escape(nombre)}-->.*?<!--/G:{re.escape(nombre)}-->", html, re.S)]
+    if faltan:
+        para(f"la marca {', '.join(faltan)} de la plantilla {ruta.name} no está en la página generada")
+
+
+def main(argv=()):
+    opciones = argparse.ArgumentParser(description="Genera el contenido de la página con lo que hay en documentos (D38).")
+    opciones.add_argument("--salida", type=Path, default=SALIDA,
+                          help="directorio donde escribir index.html, privacidad.html y tarjeta.png (por defecto, web/contenido)")
+    args = opciones.parse_args(list(argv))
     comprobar_cabeceras()
     # Sin lotes todavía: unos pocos filamentos, sembrados con el nombre.
     semilla = hashlib.sha256(NOMBRE.encode()).hexdigest()
@@ -1162,15 +1202,25 @@ def main():
     html = con_llega_cuando(html)
     html_privacidad = rellenar(PRIVACIDAD, bloques_privacidad)
     css = css_con_red(ESTILO.read_text(encoding="utf-8"), reglas_red)
+    plantillas = {}
     for h, ruta in ((html, PAGINA), (html_privacidad, PRIVACIDAD)):
         comprobar_huecos(h)
         comprobar_votos(h, ruta)
         cumple_csp(h, css)
-    escribe_tarjeta(png, crudo)
-    PAGINA.write_text(html, encoding="utf-8")
-    PRIVACIDAD.write_text(html_privacidad, encoding="utf-8")
-    ESTILO.write_text(css, encoding="utf-8")
-    print(f"fuentes: {DOCUMENTOS}\nfilamentos: {n0}\n{len(html) / 1024:.0f} KB\ntarjeta: {len(png) / 1024:.0f} KB")
+        # Se comprueba antes de escribir nada: si para, no queda nada a medias.
+        plantillas[ruta] = plantilla_vacia(ruta.read_text(encoding="utf-8"))
+        comprobar_plantilla(plantillas[ruta], h, ruta)
+    salida = args.salida
+    salida.mkdir(parents=True, exist_ok=True)
+    escribe_tarjeta(png, crudo, salida)
+    (salida / PAGINA.name).write_text(html, encoding="utf-8")
+    (salida / PRIVACIDAD.name).write_text(html_privacidad, encoding="utf-8")
+    for ruta, plantilla in plantillas.items():
+        if ruta.read_text(encoding="utf-8") != plantilla:
+            ruta.write_text(plantilla, encoding="utf-8")
+    if ESTILO.read_text(encoding="utf-8") != css:
+        ESTILO.write_text(css, encoding="utf-8")
+    print(f"fuentes: {DOCUMENTOS}\nsalida: {salida}\nfilamentos: {n0}\n{len(html) / 1024:.0f} KB\ntarjeta: {len(png) / 1024:.0f} KB")
 
 
 def rellenar(ruta, bloques):
@@ -1185,4 +1235,4 @@ def rellenar(ruta, bloques):
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
