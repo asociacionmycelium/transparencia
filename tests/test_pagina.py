@@ -1,4 +1,4 @@
-"""La página: con las mismas fuentes sale igual, y nunca se escribe en el web/publico/ real."""
+"""La página: con las mismas fuentes sale igual, nunca se escribe en el web/publico/ real y no promete el voto de cada cargo (D37)."""
 import subprocess
 
 import pytest
@@ -62,3 +62,23 @@ def test_para_si_privacidad_no_esta_en_el_historial(documentos, publico):
         subprocess.run(orden, cwd=documentos, check=True, capture_output=True)
     with pytest.raises(SystemExit, match="no está en el historial"):
         genera.main()
+
+
+def test_para_si_la_pagina_promete_el_voto_de_cada_cargo(documentos, publico):
+    """D37: si la plantilla vuelve a prometer el voto de cada cargo, el generador se para sin escribir nada (#51)."""
+    ruta = publico / "index.html"
+    html = ruta.read_text(encoding="utf-8")
+    assert "<h2>Decisiones</h2>" in html
+    ruta.write_text(html.replace("<h2>Decisiones</h2>", "<h2>Decisiones</h2>\n      <p>Cada acuerdo, con qué votó cada cargo y quién se apartó.</p>", 1), encoding="utf-8")
+    antes = instantanea(publico)
+    with pytest.raises(SystemExit, match="D37"):
+        genera.main()
+    assert instantanea(publico) == antes
+
+
+def test_un_cambio_de_documentos_que_nombra_el_voto_de_cada_cargo_se_publica(documentos, publico):
+    """Lo que llega de documentos, en un bloque G, no lo mira el invariante: es el registro de la Junta (#51)."""
+    subprocess.run(["git", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "D37 no publica el voto de cada cargo"],
+                   cwd=documentos, check=True, capture_output=True)
+    genera.main()
+    assert "D37 no publica el voto de cada cargo" in (publico / "index.html").read_text(encoding="utf-8")
