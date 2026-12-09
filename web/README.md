@@ -67,7 +67,7 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 | A la vista de todos | `manifiesto.md` y `git log` de `documentos` | Real: últimos cambios con fecha, qué cambió y firma, comprobada contra `firmantes`; sin autor |
 | Cuentas | ERP (D25) | Vacía; hueco #2 |
 | Decisiones: acuerdos | `votaciones` (D37); qué se publica, P-006 | Vacía; hueco #4 |
-| Decisiones: asuntos abiertos | `documentos/junta/pendientes.md` | Real. Si pasan al ERP, se decide en #4 |
+| Decisiones: asuntos abiertos | `documentos/junta/pendientes.md` | Real, agrupados por estado (#52). Si pasan al ERP, se decide en #4 |
 | Propuestas | Lo que entregue la plataforma donde se vote (D37, doc 04) | Vacía; hueco #5 |
 | Datos | Lotes del ERP | Vacía; hueco #3 |
 | Una invitación | `manifiesto.md` | Real; el correo de contacto lo valida la Junta (P-012) |
@@ -86,6 +86,7 @@ Hasta entonces, sus cambios salen como «No comprobada». Para dejar de reconoce
 - Ningún hueco a la vista: si un `class="hueco"` pierde `hidden`, el generador se para.
 - Ni el voto de cada cargo ni quién se apartó (D37): si el texto escrito a mano de una página, fuera de los bloques `<!--G:…-->`, lo promete, el generador se para. Lo que llega de `documentos` no se mira: es el registro de la Junta (#51).
 - Lo que sale de `documentos` se dice desde fuera: «este repositorio» en `pendientes.md` sale en la página como «el repositorio documentos» (`desde_fuera` en `genera.py`, #6).
+- Los asuntos de la Junta salen agrupados por estado, en el orden en que aparece cada estado en `pendientes.md`, con la cuenta en cada grupo y abierto solo «en orden del día» (`ESTADO_ABIERTO` en `genera.py`); un estado nuevo crea su grupo solo. Lo que va entre paréntesis en el estado sale bajo el asunto. Cada asunto tiene su dirección (`#p-001`). Un id que no sea `P-` y cifras, un id repetido o un asunto sin estado paran el generador (#52).
 - La tarjeta al compartir apunta a `URL` de `genera.py` (hoy `https://asociacionmycelium.org/`): si la página se publica en otro dominio (#15), se cambia ahí y se regenera. La imagen solo se reescribe si cambian sus píxeles, y el generador se para si `estilo.css` no da los colores o si pesa 300 KB o más.
 - La página cumple la CSP de `cabeceras`: ni `style=`, ni `<style>`, ni `<script>` (tampoco con nonce), ni manejadores `on…=`, ni recursos de fuera, y en `estilo.css` ni `@import` ni `url()` de fuera. Si no, el generador se para. Por eso las variables de cada trazo de la red van en `estilo.css` y no en el atributo `style`.
 - `cabeceras` lleva exactamente las de `CABECERAS` en `genera.py`; si no, el generador se para. Para cambiar una cabecera se cambian las dos, y #15 la recoge del fichero.

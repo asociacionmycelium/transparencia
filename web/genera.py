@@ -215,6 +215,8 @@ def cambios():
 # ---------- Asuntos de la Junta ----------
 
 CABECERA_ASUNTOS = ["Id", "Asunto", "Tipo", "Origen", "Estado"]
+# El único grupo de asuntos que sale abierto en la página (#52); los demás, cerrados.
+ESTADO_ABIERTO = "en orden del día"
 
 
 def primera_frase(texto):
@@ -229,8 +231,8 @@ def desde_fuera(texto):
 
 
 def asuntos():
-    """Una fila por asunto de junta/pendientes.md: id, primera frase y estado."""
-    filas, cabecera = [], None
+    """Los asuntos de junta/pendientes.md, agrupados por estado en el orden en que aparece cada uno (#52): un <details> por estado con su cuenta, abierto solo el de ESTADO_ABIERTO, y cada asunto con su dirección (#p-001). Para si un id no es P-NNN, si se repite o si un asunto no tiene estado."""
+    grupos, vistos, cabecera = {}, set(), None
     for linea in leer(DOCUMENTOS / "junta" / "pendientes.md").splitlines():
         if not linea.startswith("|"):
             continue
@@ -245,11 +247,44 @@ def asuntos():
         if len(celdas) != len(CABECERA_ASUNTOS):
             para(f"fila de pendientes.md con {len(celdas)} columnas: {linea[:60]}…")
         a = dict(zip(CABECERA_ASUNTOS, celdas))
-        filas.append(f'<tr><td>{escape(a["Id"])}</td><td>{escape(desde_fuera(primera_frase(texto_plano(a["Asunto"]))))}</td>'
-                     f'<td>{escape(texto_plano(a["Estado"]))}</td></tr>')
-    if not filas:
+        id_ = a["Id"]
+        if not re.fullmatch(r"P-\d+", id_):
+            para(f"asunto de pendientes.md con un id que no es P-NNN: {id_}")
+        if id_ in vistos:
+            para(f"el asunto {id_} sale dos veces en pendientes.md")
+        vistos.add(id_)
+        estado = texto_plano(a["Estado"])
+        if not estado:
+            para(f"el asunto {id_} de pendientes.md no tiene estado")
+        grupo, matiz = estado, ""
+        m = re.fullmatch(r"(.*?)\s*\((.+)\)", estado)
+        if m:
+            grupo, dentro = m.group(1), m.group(2)
+            matiz = f"<small>{escape(dentro[:1].upper() + dentro[1:])}</small>"
+        clave = grupo.casefold()
+        if clave not in grupos:
+            grupos[clave] = (grupo, [])
+        direccion = id_.lower()
+        grupos[clave][1].append(
+            f'<tr id="{direccion}"><td><a href="#{direccion}">{escape(id_)}</a></td>'
+            f'<td>{escape(desde_fuera(primera_frase(texto_plano(a["Asunto"]))))}{matiz}</td></tr>')
+    if not grupos:
         para("pendientes.md no tiene asuntos")
-    return "\n".join(filas)
+    bloques = []
+    for clave, (texto, filas) in grupos.items():
+        abierto = " open" if clave == ESTADO_ABIERTO else ""
+        bloques.append("\n".join([
+            f'<details class="asuntos-grupo"{abierto}>',
+            f"<summary>{escape(texto[:1].upper() + texto[1:])} ({len(filas)})</summary>",
+            '<table class="registro asuntos">',
+            '<thead><tr><th scope="col">Asunto</th><th scope="col">Qué es</th></tr></thead>',
+            "<tbody>",
+            *filas,
+            "</tbody>",
+            "</table>",
+            "</details>",
+        ]))
+    return "\n" + "\n".join(bloques) + "\n"
 
 
 # ---------- Privacidad (#26) ----------
