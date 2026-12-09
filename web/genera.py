@@ -920,7 +920,17 @@ def escribe_tarjeta(datos, crudo, salida):
         ruta.write_bytes(datos)
 
 
-def bloque_tarjeta(titular):
+def version_tarjeta(crudo):
+    """La huella de los píxeles de la tarjeta, para su dirección (tarjeta.png?v=…).
+
+    Telegram y otras redes guardan la imagen por su dirección: si no cambia, siguen enseñando la
+    tarjeta vieja aunque el enlace compartido sea nuevo. Sale de los píxeles y no de los bytes del
+    PNG, porque otra versión de zlib comprime los mismos píxeles distinto: así la dirección es la
+    misma en cualquier equipo y validar-qa puede comparar el HTML byte a byte (C5)."""
+    return hashlib.sha256(crudo).hexdigest()[:12]
+
+
+def bloque_tarjeta(titular, version):
     """Los metadatos Open Graph del <head>."""
     lineas = [
         ("og:type", "website"),
@@ -929,7 +939,7 @@ def bloque_tarjeta(titular):
         ("og:description", texto_plano(titular)),
         ("og:url", URL),
         ("og:locale", "es_ES"),
-        ("og:image", URL + "tarjeta.png"),
+        ("og:image", f"{URL}{TARJETA}?v={version}"),
         ("og:image:type", "image/png"),
         ("og:image:width", str(T_ANCHO)),
         ("og:image:height", str(T_ALTO)),
@@ -1186,18 +1196,18 @@ def main(argv=()):
     semilla = hashlib.sha256(NOMBRE.encode()).hexdigest()
     red_vacia, n0, reglas_red = red(semilla, BROTES, densa=False)
     titular, _ = manifiesto()
+    # La imagen se genera antes de escribir nada: si un invariante para, no queda nada a medias.
+    png, crudo = tarjeta(semilla)
     bloques = {
         **bloques_manifiesto(),
         "cambios": cambios(),
         "asuntos": asuntos(),
         "setas": setas(),
         "red": red_vacia,
-        "tarjeta": bloque_tarjeta(titular),
+        "tarjeta": bloque_tarjeta(titular, version_tarjeta(crudo)),
         "pie": pie(),
     }
     bloques_privacidad = {"privacidad": privacidad(), "pie": bloques["pie"]}
-    # La imagen se genera antes de escribir nada: si un invariante para, no queda nada a medias.
-    png, crudo = tarjeta(semilla)
     html = rellenar(PAGINA, bloques)
     html = con_llega_cuando(html)
     html_privacidad = rellenar(PRIVACIDAD, bloques_privacidad)
