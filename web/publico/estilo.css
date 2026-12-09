@@ -302,7 +302,11 @@ h1 {
 .firmada { color: var(--lila); }
 .sin-firma { color: var(--albero); }
 .asuntos td:nth-child(2) { white-space: normal; }
-.asuntos td:last-child { color: var(--tenue); }
+/* Asuntos de la Junta, agrupados por estado (#52): cada grupo se abre y se cierra con <details>, sin JavaScript. */
+.asuntos-grupo { margin-top: 1rem; border-top: 1px solid var(--raya); }
+.asuntos-grupo:last-of-type { border-bottom: 1px solid var(--raya); }
+.asuntos-grupo > summary { padding: 0.7rem 0; cursor: pointer; font-weight: 600; }
+.asuntos-grupo .registro { margin: 0 0 0.6rem; }
 
 .pie { padding-top: 2rem; border-top: 1px solid var(--raya); font-size: 0.95rem; color: var(--tenue); }
 .pie ul { display: flex; flex-wrap: wrap; gap: 0.4rem 1.75rem; margin-bottom: 1rem; }
