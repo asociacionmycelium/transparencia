@@ -2,7 +2,7 @@
 
 ## RGPD frente al log inmutable (conflicto principal pendiente)
 - El derecho de supresión (art. 17 RGPD) choca con un registro que no se puede borrar. No es absoluto (art. 17.3), pero se aplica, por ejemplo, si la persona retira su consentimiento (17.1.b) o se opone (17.1.c). Los seudónimos y los hashes que se pueden vincular a una persona siguen siendo datos personales (considerando 26).
-- Solución de diseño propuesta, en [`08`](08-registro-de-cuentas.md#protección-de-datos) (#78, pendiente de decidir):
+- Solución de diseño, decidida el 10/12/2026 (D45) y descrita en [`08`](08-registro-de-cuentas.md#protección-de-datos):
   - En la cadena **nunca** entran datos personales: solo cabeceras con números, fechas y hashes. Cada contenido va aparte, comprometido con un nonce propio.
   - Para suprimir un dato publicado, un asiento nuevo sustituye al original sin el dato, y se destruyen el contenido y el nonce del original. La cadena sigue verificando y las sumas siguen cuadrando. Es la construcción de la plataforma `votaciones`. Lo que queda del original es una cabecera con un compromiso sin nonce: el análisis de las directrices del EDPB está en [`documentos/analisis/votacion-electronica-y-actas.md`](https://github.com/asociacionmycelium/documentos/blob/main/analisis/votacion-electronica-y-actas.md#6-sellos-de-tiempo-y-cadenas-de-bloques), §6.
   - La propuesta anterior era cifrar lo que haya que poder borrar con una clave por persona y destruir la clave (*crypto-shredding*). Se descarta, porque así el dato cifrado se queda. Que destruir la clave cuente como supresión: **NO VERIFICADO**.

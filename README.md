@@ -23,7 +23,7 @@ Documentación de diseño acordada en la sesión de trabajo del **23 de noviembr
 | `docs/05-privacidad-y-legal.md` | RGPD, retribuciones, LSSI, menores |
 | `docs/06-hoja-de-ruta.md` | Pendientes y orden propuesto |
 | `docs/07-landing.md` | Encargo de la landing (siguiente paso) |
-| `docs/08-registro-de-cuentas.md` | Registro de cuentas de la v1: lotes, sellado, protección de datos y verificación (propuesta, #78) |
+| `docs/08-registro-de-cuentas.md` | Registro de cuentas de la v1: lotes, sellado, protección de datos y verificación (D42–D46) |
 | `demo/` | Maqueta de diseño de la landing y la plataforma (no funcional, datos inventados). Es la guía y no se toca |
 | `web/` | Página publicable: se genera desde las fuentes reales y solo enseña lo que existe (borrador hasta que la Junta decida) |
 | [`documentos`](https://github.com/asociacionmycelium/documentos) | Manifiesto y Estatutos en versión pública (repositorio aparte) |

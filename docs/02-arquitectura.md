@@ -80,7 +80,7 @@ Hoy lo único que se publica es la página de [`web/`](../web/README.md) (D28): 
 **Depende de una sola persona (P-002).** El clúster lo opera una sola persona, y la organización de GitHub tiene una sola owner hasta que la Junta designe la segunda (P-002). Si esa persona falta, la página sigue servida mientras el clúster funcione, pero no hay nadie más que pueda arreglar un fallo del clúster ni administrar la organización. Moverla cuesta poco: la imagen es estática, sin estado ni secretos, y está pública en GHCR. Basta con arrancarla en otro sitio con el mismo contrato (puerto 8080, uid 101, raíz de solo lectura con `/tmp` escribible, el contenido montado de solo lectura en `/srv/contenido`, `GET /` responde 200), apuntar el dominio allí y cambiar los secretos de `release-qa`, `release-prod` y `contenido` al repositorio GitOps nuevo.
 
 ## Pendiente
-De la plataforma con datos (agente publicador y plataforma pública): stack, dónde se aloja y API. Se decide cuando estén cerrados el alcance de la v1 y el diseño RGPD del log (doc 05). El alcance, el formato de los lotes, el registro, el sellado y la verificación están propuestos en el [doc 08](08-registro-de-cuentas.md) (#78, pendiente de decidir), con un ejemplo y su verificador en [`registro/`](registro/README.md).
+De la plataforma con datos (agente publicador y plataforma pública): stack, dónde se aloja y API. Se decide cuando estén cerrados el alcance de la v1 y el diseño RGPD del log (doc 05). El alcance, el formato de los lotes, el registro, el sellado y la verificación están decididos en el [doc 08](08-registro-de-cuentas.md) (D42–D46, #78), con un ejemplo y su verificador en [`registro/`](registro/README.md).
 
 ## Fuentes
 Cotejadas el 04/12/2026 en el texto consolidado vigente.

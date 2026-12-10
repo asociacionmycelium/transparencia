@@ -1,6 +1,6 @@
 # 08 — Registro de cuentas de la v1
 
-> **Propuesta, pendiente de decidir** (#78). Las decisiones propuestas están al final (DP1–DP5). Cuando se aprueben, pasan a [`01`](01-vision-y-decisiones.md). El ejemplo y su verificador están en [`registro/`](registro/README.md).
+> **Decidido el 10/12/2026** (D42–D46 en [`01`](01-vision-y-decisiones.md), #78). Es una **primera iteración**: se pule cuando se vea en producción. El ejemplo y su verificador están en [`registro/`](registro/README.md).
 
 Cubre los pasos 3 (diseño RGPD del log) y 9 (arquitectura técnica) de la [hoja de ruta](06-hoja-de-ruta.md). Así, cuando haya cuenta bancaria y el ERP esté en marcha (D25), solo queda implementarlo.
 
@@ -138,12 +138,12 @@ Responde al conflicto entre el registro que no se borra y el derecho de supresi�
 - El detalle contable: categorías, proyectos y fondos finalistas (paso 6 de la hoja de ruta).
 - La página de verificación en el navegador (ver «Verificación»).
 
-## Decisiones propuestas
+## Decisiones
 
-| Id | Propuesta |
+| Id | Qué decide |
 |---|---|
-| DP1 | Alcance de la v1: **solo cuentas públicas**, sin identidad. Las decisiones de los órganos llegan desde `votaciones` (D37) |
-| DP2 | **Registro con el formato de `votaciones`** y etiquetas propias, sin depender de su código: cabecera encadenada con un compromiso del contenido, una entrada por asiento y una cadena por instancia |
-| DP3 | **Lotes firmados con SSH** (`-n transparencia-lote`), con un fichero de firmantes autorizados como el de D38 |
-| DP4 | **Supresión por sustitución y borrado** del contenido y del nonce del original. Sustituye a la propuesta de crypto-shredding de `05` |
-| DP5 | **Verificación de la v1 por línea de órdenes.** La página que verifica en el navegador queda pendiente por D26 |
+| D42 | Alcance de la v1: **solo cuentas públicas**, sin identidad. Las decisiones de los órganos llegan desde `votaciones` (D37) |
+| D43 | **Registro con el formato de `votaciones`** y etiquetas propias, sin depender de su código: cabecera encadenada con un compromiso del contenido, una entrada por asiento, una cadena por instancia, y nunca en git |
+| D44 | **Lotes firmados con SSH** (`-n transparencia-lote`), con un fichero de firmantes autorizados como el de D38 |
+| D45 | **Supresión por sustitución y borrado** del contenido y del nonce del original. Sustituye a la propuesta de crypto-shredding de `05` |
+| D46 | **Verificación de la v1 por línea de órdenes.** La página que verifica en el navegador queda pendiente por D26 |
