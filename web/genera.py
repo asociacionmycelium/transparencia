@@ -72,7 +72,7 @@ TARJETA = "tarjeta.png"            # va en el directorio de salida, nunca en pub
 SALIDA = AQUI / "contenido"        # el contenido, por defecto (en .gitignore; D38)
 ESTILO = AQUI / "publico" / "estilo.css"
 DIR_FUENTES = AQUI / "publico" / "fuentes"
-MARCA =AQUI / "marca.json"        # la escribe web/marca.py (#48)
+MARCA = AQUI / "marca.json"        # la escribe web/marca.py (#48)
 CABECERAS_FICHERO = AQUI / "cabeceras"
 
 # Las fuentes que se piden antes que el CSS: la del texto y la de la marca (#71). Cada una va
