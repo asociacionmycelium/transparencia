@@ -32,10 +32,18 @@ release, cada vez que cambia `documentos`.
 
 ## Antes de empezar
 
-- **Desde dónde.** QA solo está en la red local (D32), y su dirección **no se escribe** en este
-  repositorio. Se valida desde un equipo con acceso al clúster (`kubectl` sobre el namespace
+- **Desde dónde.** Se valida desde un equipo con acceso al clúster (`kubectl` sobre el namespace
   `transparencia-qa` y las Applications de `argocd`), `gh` autenticado y el navegador de
   Playwright. Si falta alguno, el frente que lo necesita queda sin ejercer: NO CONCLUYENTE.
+- **Dos caminos (D40).** QA está en la red local, y esa dirección **no se escribe** en este
+  repositorio. Está además en `https://qa.asociacionmycelium.org`, detrás de Cloudflare, en la misma
+  zona que prod: por ahí van los casos del borde (B1–B4), que ven lo que el port-forward no ve
+  (el script que inserta Cloudflare, su caché de borde, el reto de Bot Fight Mode).
+- **El equipo externo (B4).** El reto de Bot Fight Mode no sale desde todas las redes, así que B4
+  se lanza en un equipo externo: `qa.py` recibe con `--remoto "<orden>"` una orden (por ejemplo,
+  `ssh <equipo>`) a la que añade como último argumento la orden de `curl`. La orden la pone quien
+  valida al lanzar el script: **no se escribe** en el repositorio ni en el informe, y `qa.py` no la
+  imprime. Sin `--remoto`, B4 sale «—» y la validación no puede dar APTO.
 - **Por dónde.** Por un port-forward al Service de QA, que no necesita saber la dirección:
   ```bash
   kubectl -n transparencia-qa port-forward svc/transparencia-web 18090:80   # en segundo plano
@@ -57,11 +65,11 @@ release, cada vez que cambia `documentos`.
 ## 1. Fase 0 y casos automáticos
 
 ```bash
-python3 -B .claude/skills/validar-qa/scripts/qa.py vX.Y.Z --url http://127.0.0.1:18090
+python3 -B .claude/skills/validar-qa/scripts/qa.py vX.Y.Z --url http://127.0.0.1:18090 --remoto "<orden>"
 ```
 
-Los casos están en [`casos.md`](casos.md). El script ejerce los F0, S, C y L y escribe una línea
-por caso.
+Los casos están en [`casos.md`](casos.md). El script ejerce los F0, S, C, L y B y escribe una línea
+por caso. `--publica` cambia la dirección pública de QA (por defecto, `https://qa.asociacionmycelium.org`).
 
 - **Si corta en la Fase 0** (F0a–F0e, F0g, F0h), no se sigue: no se sabe contra qué se valida. NO
   CONCLUYENTE, con lo que dijo.
@@ -111,12 +119,12 @@ CONCLUYENTE: no se da por mirado.
 1. **Cuenta los casos ejercidos**, no las etiquetas, y que no haya ids repetidos (la salida tiene que
    venir vacía):
    ```bash
-   grep -cE '^\| [FSCLNH][0-9]+[a-z]? ' .claude/skills/validar-qa/casos.md
-   grep -oE '^\| [FSCLNH][0-9]+[a-z]? ' .claude/skills/validar-qa/casos.md | sort | uniq -d
+   grep -cE '^\| [FSCLBNH][0-9]+[a-z]? ' .claude/skills/validar-qa/casos.md
+   grep -oE '^\| [FSCLBNH][0-9]+[a-z]? ' .claude/skills/validar-qa/casos.md | sort | uniq -d
    ```
 2. **Escribe el informe** en `.claude/qa-reports/vX.Y.Z.md` con [`informe-plantilla.md`](informe-plantilla.md).
-   El repositorio es público: el informe **no lleva** la dirección de QA, nombres de nodo, el
-   repositorio de despliegue, la cuenta de nadie ni datos de socios. Lo que `qa.py` imprime
+   El repositorio es público: el informe **no lleva** la dirección de QA en la red local, la orden
+   de `--remoto`, nombres de nodo, el repositorio de despliegue, la cuenta de nadie ni datos de socios. Lo que `qa.py` imprime
    en stdout ya viene sin eso, y se copia tal cual. Lo de stderr (el detalle de un error) **no** se
    copia: puede llevar la dirección del clúster o rutas locales.
 3. **Publícalo** como cualquier otro cambio: `scripts/guardia.sh`, el subagente
@@ -134,7 +142,7 @@ CONCLUYENTE: no se da por mirado.
 
 ## El veredicto
 
-- **APTO**: ningún P0, y la Fase 0 y todos los frentes (Auto, Navegador y Persona) ejercidos.
+- **APTO**: ningún P0, y la Fase 0 y todos los frentes (Auto, con el borde incluido, Navegador y Persona) ejercidos.
 - **NO APTO**: al menos un P0.
 - **NO CONCLUYENTE**: ningún P0, pero algo sin ejercer, la Fase 0 cortada o la épica que no deja
   validar. Incluye siempre `rapida`.
@@ -146,8 +154,8 @@ No hay cuarta opción. **Un frente que no se pudo ejercer no cuenta como aprobad
 - **No validar contra prod.** QA es `transparencia-qa`; el script no sabe de otro namespace.
 - **No escribir en QA** más que la petición de prueba de L1. No se reinician pods ni se toca ArgoCD:
   si algo hay que arreglar en el clúster, es un hallazgo.
-- **No escribir la dirección de QA, nodos o el repositorio de despliegue** en el informe, en una
-  issue ni en un comentario.
+- **No escribir la dirección de QA en la red local, nodos, el repositorio de despliegue ni la orden de
+  `--remoto`** en el informe, en una issue ni en un comentario.
 - **No editar un informe viejo** para cambiar su veredicto. Se valida otra vez y se escribe el
   informe de la versión nueva.
 - **No leer el veredicto con `grep APTO`**: casa también con `NO APTO`.

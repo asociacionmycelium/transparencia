@@ -4,8 +4,15 @@
 
     python3 -B .claude/skills/validar-qa/scripts/qa.py vX.Y.Z --url http://127.0.0.1:18090
 
-`--url` es QA tal como se sirve, normalmente por `kubectl port-forward` al Service de QA. QA solo
-está en la red local, y su dirección no se escribe en este repositorio público.
+`--url` es QA tal como se sirve, normalmente por `kubectl port-forward` al Service de QA. Su
+dirección de la red local no se escribe en este repositorio público.
+
+Borde (D40, #73): QA tiene también dirección pública, en la misma zona de Cloudflare que prod
+(`--publica`, por defecto https://qa.asociacionmycelium.org). Los casos B piden por ella lo que solo
+existe detrás de Cloudflare: el HTML con lo que Cloudflare inserta (B1), las cabeceras (B2), el CSS y
+las fuentes de la caché de borde (B3) y el reto de Bot Fight Mode (B4). B4 se lanza en un equipo
+externo con `--remoto "<orden>"` (p. ej. una orden ssh), que recibe una orden de curl como último
+argumento; la orden no se imprime.
 
 Solo lee: kubectl get/logs en transparencia-qa y argocd, gh api en GET, git y peticiones HTTP a
 QA y a GHCR. Lo único que «escribe» es una petición de prueba con cabeceras inventadas (L1), que
@@ -29,6 +36,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -40,6 +48,7 @@ sys.dont_write_bytecode = True
 RAIZ = pathlib.Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(RAIZ / "web" / "imagen"))
 import nginx  # noqa: E402  (el mismo lector de web/cabeceras que la imagen)
+import comprueba  # noqa: E402  (las cabeceras que tocan a una ruta y el nonce, como en la imagen)
 
 REPO = "asociacionmycelium/transparencia"
 IMAGEN = "ghcr.io/asociacionmycelium/transparencia-web"
@@ -49,6 +58,8 @@ PAGINAS = ("index.html", "privacidad.html", "tarjeta.png")   # lo que trae la im
 NS = "transparencia-qa"
 APP = "transparencia-qa"
 DEPLOY = "transparencia-web"
+PUBLICA = "https://qa.asociacionmycelium.org"   # D40: QA detrás de Cloudflare, como prod
+NAVEGADOR = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
 
 resultados = []  # (id, estado, texto)
 
@@ -318,8 +329,7 @@ def contenido(url, commit, canal):
     que = "al código de `web/publico`" if canal else "a `web/publico`"
     caso("C1", not distintos, f"{len(rutas)} ficheros servidos idénticos {que} de `{commit[:7]}`"
          if not distintos else f"distintos: {distintos}")
-    if canal:
-        contenido_generado(url, commit, canal)
+    generado = contenido_generado(url, commit, canal) if canal else None
 
     _, _, html = pedir(url, "/")
     _, _, css = pedir(url, "/estilo.css")
@@ -335,6 +345,7 @@ def contenido(url, commit, canal):
     noindex = re.search(r"<meta\s+name=\"robots\"\s+content=\"[^\"]*noindex", html) is not None
     caso("C4", noindex or hay_privacidad, "lleva `noindex` (D33: hasta que esté la página de privacidad, #26)" if noindex
          else ("sin `noindex`, y hay página de privacidad" if hay_privacidad else "sin `noindex` y sin página de privacidad (D33)"))
+    return generado
 
 
 def contenido_generado(url, commit, canal):
@@ -342,7 +353,7 @@ def contenido_generado(url, commit, canal):
     docs = canal["documentos"]
     if not (DOCUMENTOS / ".git").exists():
         caso("C5", None, "no ejercido: falta el repositorio documentos al lado de este (o MYCELIUM_DOCUMENTOS)")
-        return
+        return None
     sh("git", "-C", str(DOCUMENTOS), "fetch", "-q", "origin")
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d)
@@ -357,16 +368,17 @@ def contenido_generado(url, commit, canal):
         if r.returncode != 0:
             print(r.stdout + r.stderr, file=sys.stderr)
             caso("C5", False, "el genera.py de la etiqueta no pudo generar el contenido; el detalle está en stderr")
-            return
-        distintos = []
+            return None
+        distintos, generado = [], {}
         for ruta, fichero in (("/", "index.html"), *(("/" + f, f) for f in PAGINAS)):
-            esperado = (salida / fichero).read_bytes()
+            esperado = generado[ruta] = (salida / fichero).read_bytes()
             st, _, cuerpo = pedir(url, ruta)
             igual = (pixeles_png(cuerpo) == pixeles_png(esperado) is not None) if fichero.endswith(".png") else cuerpo == esperado
             if st != 200 or not igual:
                 distintos.append(f"{ruta} ({st})")
     caso("C5", not distintos, f"lo servido en `/` y {', '.join(PAGINAS)} es lo que genera `genera.py` de `{commit[:7]}` "
          f"con documentos `{docs[:7]}` (la tarjeta, por sus píxeles)" if not distintos else f"distintos: {distintos}")
+    return generado
 
 
 def logs(url):
@@ -383,10 +395,164 @@ def logs(url):
     caso("L2", not h.get_all("Set-Cookie"), "nginx no pone cookies")
 
 
+# ── Borde: QA por su dirección pública, detrás de Cloudflare (D40, #73) ────────────────────────────
+# El script de detección de bots que Cloudflare inserta lleva el nonce de la CSP y monta
+# window.__CF$cv$params o pide /cdn-cgi/. Un <script> que no sea así es de la página, y C3 y B1 lo
+# tratan como un fallo.
+SCRIPT = re.compile(r"<script\b[^>]*>.*?</script>", re.S | re.I)
+
+
+def quitar_scripts_cloudflare(html):
+    """El HTML sin los <script> que inserta Cloudflare, y cuántos quitó."""
+    quitados = 0
+
+    def fuera(m):
+        nonlocal quitados
+        bloque = m.group(0)
+        if re.match(r"<script\s+nonce=\"[0-9a-f]{32}\"[^>]*>", bloque) and ("__CF$cv$params" in bloque or "/cdn-cgi/" in bloque):
+            quitados += 1
+            return ""
+        return bloque
+    return SCRIPT.sub(fuera, html), quitados
+
+
+def recursos_del_borde(html, css):
+    """Las direcciones del estilo y de las fuentes tal como las pide la página: el <link> del estilo,
+    las precargas y los url() de estilo.css, con su ?v= si lo llevan (#71). Sin repetir, en orden."""
+    vistos = []
+    for d in (re.findall(r'<link\b[^>]*\brel="(?:stylesheet|preload)"[^>]*\bhref="([^"]+)"', html)
+              + re.findall(r'url\(\s*["\']?([^)"\']+)', css)):
+        d = d.lstrip("/")
+        if not re.match(r"[a-z][a-z0-9+.-]*:", d) and d not in vistos:
+            vistos.append(d)
+    return vistos
+
+
+def reto(estado, cabeceras):
+    """B4: True si Cloudflare retó (403 y cf-mitigated: challenge); None si dejó pasar, porque desde
+    algunas redes el reto no sale y eso no dice nada del ajuste; False si respondió otra cosa."""
+    mitigado = (cabeceras.get("cf-mitigated") or "").strip().lower()
+    if estado == 403 and mitigado == "challenge":
+        return True
+    if estado == 200 and not mitigado:
+        return None
+    return False
+
+
+def cabeceras_texto(texto):
+    """Estado y cabeceras de la salida de `curl -D -` (la última respuesta, si hubo varias)."""
+    bloques = [b for b in re.split(r"\r?\n\r?\n", texto.strip()) if re.match(r"HTTP/", b)]
+    if not bloques:
+        return None, {}
+    lineas = bloques[-1].splitlines()
+    estado = int(lineas[0].split()[1])
+    cab = {}
+    for l in lineas[1:]:
+        n, _, v = l.partition(":")
+        cab[n.strip().lower()] = v.strip()
+    return estado, cab
+
+
+def html_publicado(cuerpo, esperado, sin_transformar):
+    """B1 para una página: (igual, scripts quitados). Con `no-transform` (D41) el borde tiene que
+    dar los bytes publicados; sin él, solo se admite que Cloudflare añada su script."""
+    if sin_transformar:
+        return cuerpo == esperado, 0
+    limpio, n = quitar_scripts_cloudflare(cuerpo.decode("utf-8", "replace"))
+    return limpio.encode("utf-8") == esperado, n
+
+
+def recursos_distintos(direcciones, pide_borde, de_la_etiqueta):
+    """B3: las direcciones cuyo fichero en el borde no es el de la etiqueta, con lo que dijo la caché.
+    `pide_borde(dir)` devuelve (estado, cabeceras, cuerpo); `de_la_etiqueta(ruta)`, los bytes."""
+    viejos = []
+    for d in direcciones:
+        esperado = de_la_etiqueta("web/publico/" + d.split("?")[0])
+        st, h, cuerpo = pide_borde(d)
+        if st != 200 or hashlib.sha256(cuerpo).digest() != hashlib.sha256(esperado).digest():
+            viejos.append(f"{d} ({st}, cf-cache-status {h.get('cf-cache-status')}, age {h.get('age')})")
+    return viejos
+
+
+def borde(publica, commit, generado, remoto):
+    navegador = {"User-Agent": NAVEGADOR}
+    try:
+        st, _, cuerpo = pedir(publica, "/", navegador)
+    except OSError as e:
+        print(f"{type(e).__name__}: {e}", file=sys.stderr)
+        st = None
+    if st != 200:
+        for cid in ("B1", "B2", "B3"):
+            caso(cid, None, f"no ejercido: la dirección pública de QA no responde 200 ({st})")
+    else:
+        cab_texto = sh("git", "show", f"{commit}:web/cabeceras")
+        sin_transformar = "no-transform" in cab_texto
+        # B1: el HTML del borde es el publicado (C5)
+        if generado is None:
+            caso("B1", None, "no ejercido: sin el contenido generado de C5")
+        else:
+            distintos, quitados = [], 0
+            for ruta in ("/", "/index.html", "/privacidad.html"):
+                st, _, cuerpo = pedir(publica, ruta, navegador)
+                igual, n = html_publicado(cuerpo, generado[ruta], sin_transformar)
+                quitados += n
+                if st != 200 or not igual:
+                    distintos.append(f"{ruta} ({st})")
+            caso("B1", not distintos,
+                 ("el HTML del borde es byte a byte el publicado (`no-transform`, D41)" if sin_transformar else
+                  f"el HTML del borde es el publicado salvo {quitados} script(s) de Cloudflare con el nonce de la CSP")
+                 if not distintos else f"el HTML del borde no es el publicado: {distintos}")
+        # B2: las cabeceras de /* llegan por Cloudflare, con un nonce distinto en cada respuesta
+        bloques = nginx.leer(cab_texto)
+        fallos, nonces = [], []
+        for _ in range(2):
+            st, h, _ = pedir(publica, "/", navegador)
+            for nombre, valor in comprueba.esperadas(bloques, "/").items():
+                bien, nonce = comprueba.casa(valor, h.get(nombre))
+                if not bien:
+                    fallos.append(f"{nombre}: {h.get(nombre)!r}")
+                if nonce:
+                    nonces.append(nonce)
+        if len(nonces) != len(set(nonces)):
+            fallos.append("el nonce se repite")
+        caso("B2", not fallos, f"las cabeceras de `web/cabeceras` llegan por Cloudflare, {len(set(nonces))} nonces distintos"
+             if not fallos else "; ".join(fallos)[:400])
+        # B3: el estilo y las fuentes que da el borde son los de la versión (#71)
+        _, _, html = pedir(publica, "/", navegador)
+        html = html.decode("utf-8", "replace")
+        enlace = re.search(r'<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"', html)
+        css = pedir(publica, "/" + enlace.group(1), navegador)[2].decode("utf-8", "replace") if enlace else ""
+        direcciones = recursos_del_borde(html, css)
+        viejos = recursos_distintos(
+            direcciones, lambda d: pedir(publica, "/" + d, navegador),
+            lambda f: subprocess.run(["git", "show", f"{commit}:{f}"], capture_output=True, cwd=RAIZ).stdout)
+        caso("B3", bool(direcciones) and not viejos,
+             f"el borde da {len(direcciones)} recursos (estilo y fuentes) idénticos a los de `{commit[:7]}`"
+             if direcciones and not viejos else (f"el borde da otros: {viejos}"[:400] if viejos else "no encontré el estilo en el HTML"))
+    # B4: el reto de Bot Fight Mode, desde un equipo externo
+    if not remoto:
+        caso("B4", None, "no ejercido: el reto se mide desde un equipo externo (`--remoto`)")
+        return
+    orden = shlex.join(["curl", "-s", "-o", "/dev/null", "-D", "-", "-A", "curl/8.0", "--max-time", "15", publica + "/"])
+    r = subprocess.run(shlex.split(remoto) + [orden], capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stderr, file=sys.stderr)
+        caso("B4", None, f"no ejercido: la orden remota falló (código {r.returncode}); el detalle está en stderr")
+        return
+    estado, cab = cabeceras_texto(r.stdout)
+    bien = reto(estado, cab)
+    caso("B4", bien, "con el User-Agent de curl, desde el equipo externo: 403 y `cf-mitigated: challenge`" if bien
+         else (f"desde el equipo externo, Cloudflare no retó ({estado}): el reto no se puede medir desde ahí" if bien is None
+               else f"desde el equipo externo: {estado}, `cf-mitigated: {cab.get('cf-mitigated')}`"))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("version")
     p.add_argument("--url", required=True, help="QA tal como se sirve (port-forward)")
+    p.add_argument("--publica", default=PUBLICA, help="dirección pública de QA, detrás de Cloudflare (D40)")
+    p.add_argument("--remoto", default=None,
+                   help="orden que lanza en un equipo externo la orden de curl que recibe como último argumento (B4)")
     p.add_argument("--solo-fase0", action="store_true")
     a = p.parse_args()
     if not re.fullmatch(r"v\d+\.\d+\.\d+", a.version):
@@ -401,8 +567,9 @@ def main():
         if not a.solo_fase0:
             digest, commit, canal = f0
             servidor(a.url, commit)
-            contenido(a.url, commit, canal)
+            generado = contenido(a.url, commit, canal)
             logs(a.url)
+            borde(a.publica.rstrip("/"), commit, generado, a.remoto)
     except RuntimeError as e:
         caso("ERR", False, f"no se pudo ejercer: {e}")
     except Exception as e:  # noqa: BLE001  (nunca un traceback en la salida que va al informe)
