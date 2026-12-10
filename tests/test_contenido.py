@@ -59,6 +59,16 @@ def commit(repo, clave, mensaje, firmado=True, fecha=None, vacio=False):
     return git(repo, "rev-parse", "HEAD")
 
 
+def merge(repo, clave, rama, mensaje, firmado=True):
+    """Une rama en la rama actual con -s ours (el cambio de rama no sobrevive); devuelve el hash del merge."""
+    if firmado:
+        orden = ["-c", "gpg.format=ssh", "-c", f"user.signingkey={clave}", "merge", "-S"]
+    else:
+        orden = ["-c", "commit.gpgsign=false", "merge", "--no-gpg-sign"]
+    git(repo, *orden, "-q", "-s", "ours", "-m", mensaje, rama)
+    return git(repo, "rev-parse", "HEAD")
+
+
 def anade(repo, ruta, texto):
     """Añade un párrafo al final de una fuente de documentos y lo deja en el índice."""
     with open(repo / ruta, "a", encoding="utf-8") as f:
@@ -204,6 +214,49 @@ def test_firma_sin_firmar_antiguo_en_manifiesto_fuera_de_la_tabla_para(codigo, d
     r = genera(codigo, salida)
     assert r.returncode == 1
     assert h[:7] in r.stderr
+    assert vacia(salida)
+
+
+def test_firma_sin_firmar_en_una_rama_que_entro_por_merge_para(codigo, docs, clave, tmp_path):
+    principal = git(docs, "rev-parse", "--abbrev-ref", "HEAD")
+    git(docs, "checkout", "-q", "-b", "lateral")
+    anade(docs, "manifiesto.md", "Un párrafo lateral sin firmar.")
+    h = commit(docs, None, "Cambio lateral sin firmar", firmado=False)
+    git(docs, "checkout", "-q", principal)
+    commit(docs, clave, "Cambio firmado en la principal", vacio=True)
+    merge(docs, clave, "lateral", "Merge firmado de lateral")
+    for n in range(N_CAMBIOS + 1):
+        commit(docs, clave, f"Cambio firmado {n}", vacio=True)
+    # Así muerde el código de antes: no sale en la tabla, la simplificación de historia por
+    # defecto no lo lista y su cambio no sobrevivió al merge.
+    assert h not in git(docs, "log", f"-n{N_CAMBIOS}", "--format=%H").split()
+    assert h not in git(docs, "log", "--format=%H", "--",
+                        "manifiesto.md", "junta/pendientes.md", "privacidad.md").split()
+    assert "Un párrafo lateral sin firmar." not in (docs / "manifiesto.md").read_text(encoding="utf-8")
+    salida = tmp_path / "salida"
+    r = genera(codigo, salida)
+    assert r.returncode == 1
+    assert "puerta de firmas" in r.stderr
+    assert h[:7] in r.stderr
+    assert vacia(salida)
+
+
+def test_firma_merge_sin_firmar_que_toca_una_fuente_para(codigo, docs, clave, tmp_path):
+    principal = git(docs, "rev-parse", "--abbrev-ref", "HEAD")
+    git(docs, "checkout", "-q", "-b", "lateral")
+    anade(docs, "privacidad.md", "Un párrafo lateral firmado.")
+    commit(docs, clave, "Cambio lateral firmado")
+    git(docs, "checkout", "-q", principal)
+    commit(docs, clave, "Cambio firmado en la principal", vacio=True)
+    m = merge(docs, clave, "lateral", "Merge sin firmar de lateral", firmado=False)
+    for n in range(N_CAMBIOS + 1):
+        commit(docs, clave, f"Cambio firmado {n}", vacio=True)
+    # Ya no sale en la tabla: lo encuentra porque el merge difiere en una fuente de un padre.
+    assert m not in git(docs, "log", f"-n{N_CAMBIOS}", "--format=%H").split()
+    salida = tmp_path / "salida"
+    r = genera(codigo, salida)
+    assert r.returncode == 1
+    assert m[:7] in r.stderr
     assert vacia(salida)
 
 
