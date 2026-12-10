@@ -9,6 +9,7 @@ guion a partir de las fuentes reales, nunca a mano:
   asuntos                              documentos/junta/pendientes.md
   red, setas (y el final de publico/estilo.css)   la red de filamentos (sin lotes todavía)
   tarjeta (y tarjeta.png)               publico/estilo.css, las setas, la red y marca.json
+  recursos (en las dos páginas)         publico/estilo.css y publico/fuentes/: la huella de cada uno en su dirección (#71)
   privacidad (en privacidad.html)       documentos/privacidad.md (#26)
   pie (en las dos páginas)              PIE, aquí
   llega (en cada sección sin datos)     LLEGA_CUANDO, aquí (#53)
@@ -34,6 +35,7 @@ web/contenido.py (D38, #54).
 El guion se para si una fuente cambia de forma, si una seta se queda sin filamento
 o si un hueco (class="hueco") pierde hidden, si una sección con hueco no dice cuándo llegan sus datos, si el texto escrito a mano de una página promete el voto de cada cargo o quién se apartó (D37), si la página lleva algo que la CSP de web/cabeceras bloquearía o si web/cabeceras no lleva exactamente las cabeceras de CABECERAS: mejor no publicar que publicar algo roto.
 También se para si una marca de una plantilla no queda vacía o no está en la página generada.
+También se para si estilo.css pide una fuente que no está en publico/fuentes/ o de una forma que se quedaría sin huella, o si se precarga una fuente que estilo.css no pide (#71).
 
 La página no lleva JavaScript: lo que haya que calcular se calcula aquí.
 
@@ -69,8 +71,13 @@ URL = "https://asociacionmycelium.org/"   # dominio previsto (doc 07); si #15 de
 TARJETA = "tarjeta.png"            # va en el directorio de salida, nunca en publico/
 SALIDA = AQUI / "contenido"        # el contenido, por defecto (en .gitignore; D38)
 ESTILO = AQUI / "publico" / "estilo.css"
-MARCA = AQUI / "marca.json"        # la escribe web/marca.py (#48)
+DIR_FUENTES = AQUI / "publico" / "fuentes"
+MARCA =AQUI / "marca.json"        # la escribe web/marca.py (#48)
 CABECERAS_FICHERO = AQUI / "cabeceras"
+
+# Las fuentes que se piden antes que el CSS: la del texto y la de la marca (#71). Cada una va
+# con la misma dirección que en estilo.css; si no, el navegador la baja dos veces y avisa.
+PRECARGA = ("atkinson-hyperlegible-next-latin-wght-normal.woff2", "recursive-casual-latin-wght-normal.woff2")
 
 # Las cabeceras HTTP de la página (#12). web/cabeceras tiene que llevar exactamente
 # estas; el servidor (#15) las toma de allí y cambia la marca {NONCE} por un valor
@@ -1045,6 +1052,57 @@ def con_llega_cuando(html):
     return "".join(partes)
 
 
+# ---------- Huellas en la dirección (#71) ----------
+
+def huella(datos):
+    """La huella de un fichero, para su dirección (estilo.css?v=…, fuentes/…woff2?v=…).
+
+    Cloudflare y el navegador guardan cada fichero por su dirección: si no cambia, una versión
+    nueva de la página sigue recibiendo el CSS y las fuentes de la anterior que tengan en caché.
+    Con la huella, cada versión pide los suyos. Sale de los bytes del fichero, que son los mismos
+    en cualquier equipo: así la dirección no cambia de un equipo a otro y validar-qa puede
+    comparar el HTML byte a byte (C5)."""
+    return hashlib.sha256(datos).hexdigest()[:12]
+
+
+URL_FUENTE = re.compile(r'url\("fuentes/([^"?/]+)(?:\?v=[0-9a-f]*)?"\)')
+
+
+def css_con_fuentes(css):
+    """estilo.css con la huella de cada fuente en su dirección: url("fuentes/X.woff2?v=…").
+
+    Se puede repetir: si una dirección ya lleva su ?v=, se escribe de nuevo con la huella de ahora.
+    """
+    def con_huella(m):
+        nombre = m.group(1)
+        ruta = DIR_FUENTES / nombre
+        if not ruta.is_file():
+            para(f"estilo.css pide fuentes/{nombre}, que no está en publico/fuentes/")
+        return f'url("fuentes/{nombre}?v={huella(ruta.read_bytes())}")'
+
+    css = URL_FUENTE.sub(con_huella, css)
+    for u in re.findall(r"url\(\s*['\"]?([^'\")]*)", css):
+        destino = u.strip().strip("'\"").strip()
+        if destino.startswith("fuentes/") and "?v=" not in destino:
+            para(f"estilo.css pide {destino} de una forma que se quedaría sin huella: tiene que ser url(\"fuentes/…\")")
+    return css
+
+
+def bloque_recursos(css):
+    """Las fuentes que se precargan y el estilo, cada uno con su huella en la dirección.
+
+    La precarga lleva exactamente la dirección de la fuente en css, y el estilo la huella de
+    css, el mismo texto que se escribe en estilo.css."""
+    lineas = []
+    for nombre in PRECARGA:
+        m = re.search(rf'url\("(fuentes/{re.escape(nombre)}\?v=[0-9a-f]+)"\)', css)
+        if not m:
+            para(f"se precarga fuentes/{nombre} y estilo.css no la pide: el navegador la bajaría para nada")
+        lineas.append(f'<link rel="preload" href="{m.group(1)}" as="font" type="font/woff2" crossorigin>')
+    lineas.append(f'<link rel="stylesheet" href="estilo.css?v={huella(css.encode("utf-8"))}">')
+    return "\n" + "\n".join(lineas) + "\n"
+
+
 # ---------- Cabeceras y CSP ----------
 
 def comprobar_cabeceras():
@@ -1205,6 +1263,7 @@ def main(argv=()):
     titular, _ = manifiesto()
     # La imagen se genera antes de escribir nada: si un invariante para, no queda nada a medias.
     png, crudo = tarjeta(semilla)
+    css = css_con_red(css_con_fuentes(ESTILO.read_text(encoding="utf-8")), reglas_red)
     bloques = {
         **bloques_manifiesto(),
         "cambios": cambios(),
@@ -1213,12 +1272,12 @@ def main(argv=()):
         "red": red_vacia,
         "tarjeta": bloque_tarjeta(titular, version_tarjeta(crudo)),
         "pie": pie(),
+        "recursos": bloque_recursos(css),
     }
-    bloques_privacidad = {"privacidad": privacidad(), "pie": bloques["pie"]}
+    bloques_privacidad = {"privacidad": privacidad(), "pie": bloques["pie"], "recursos": bloques["recursos"]}
     html = rellenar(PAGINA, bloques)
     html = con_llega_cuando(html)
     html_privacidad = rellenar(PRIVACIDAD, bloques_privacidad)
-    css = css_con_red(ESTILO.read_text(encoding="utf-8"), reglas_red)
     plantillas = {}
     for h, ruta in ((html, PAGINA), (html_privacidad, PRIVACIDAD)):
         comprobar_huecos(h)

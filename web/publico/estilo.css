@@ -14,28 +14,28 @@
   font-style: normal;
   font-weight: 200 800;
   font-display: swap;
-  src: url("fuentes/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+  src: url("fuentes/atkinson-hyperlegible-next-latin-wght-normal.woff2?v=18b2a1a39a2f") format("woff2");
 }
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
   font-style: italic;
   font-weight: 200 800;
   font-display: swap;
-  src: url("fuentes/atkinson-hyperlegible-next-latin-wght-italic.woff2") format("woff2");
+  src: url("fuentes/atkinson-hyperlegible-next-latin-wght-italic.woff2?v=4a5037bfaf66") format("woff2");
 }
 @font-face {
   font-family: "Recursive Casual";
   font-style: normal;
   font-weight: 400 800;
   font-display: swap;
-  src: url("fuentes/recursive-casual-latin-wght-normal.woff2") format("woff2");
+  src: url("fuentes/recursive-casual-latin-wght-normal.woff2?v=ce4255478018") format("woff2");
 }
 @font-face {
   font-family: "Recursive Mono Casual";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("fuentes/recursive-mono-casual-latin-400-normal.woff2") format("woff2");
+  src: url("fuentes/recursive-mono-casual-latin-400-normal.woff2?v=67bd32e9aaad") format("woff2");
 }
 
 :root {

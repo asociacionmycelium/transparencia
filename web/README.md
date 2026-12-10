@@ -13,13 +13,13 @@ python3 -m http.server 8765 --directory web/contenido
 
 y abrir `http://127.0.0.1:8765/`. El generador lee el repositorio `documentos` del directorio de al lado (o el de `MYCELIUM_DOCUMENTOS`), usa solo la biblioteca estándar y se puede repetir: con las mismas fuentes, la página sale igual.
 
-`genera.py` escribe la página (`index.html`, `privacidad.html` y `tarjeta.png`) en `web/contenido/`, que no se versiona, o en el directorio que le pases con `--salida`. En `web/publico/` deja la plantilla con las marcas `<!--G:…-->` vacías y el tramo de la red de `estilo.css`, que es código. Por eso `main` no cambia cuando cambia `documentos`.
+`genera.py` escribe la página (`index.html`, `privacidad.html` y `tarjeta.png`) en `web/contenido/`, que no se versiona, o en el directorio que le pases con `--salida`. En `web/publico/` deja la plantilla con las marcas `<!--G:…-->` vacías y, en `estilo.css`, el tramo de la red y la huella de cada fuente en su dirección (#71), que son código. Por eso `main` no cambia cuando cambia `documentos`.
 
 Para ver qué cambiaría sin publicar nada: `python3 -B web/contenido.py genera`. Genera en `web/contenido/` con el código de esta copia y dice qué ficheros cambian respecto a lo que había.
 
 ## Comprobar que está al día
 
-Lo versionado en `web/publico/` tiene que ser lo que deja `genera.py`: la plantilla con las marcas vacías y el tramo de la red de `estilo.css`. Para comprobarlo:
+Lo versionado en `web/publico/` tiene que ser lo que deja `genera.py`: la plantilla con las marcas vacías y, en `estilo.css`, el tramo de la red y las huellas de las fuentes. Para comprobarlo:
 
 ```
 python3 -B web/genera.py && git diff --exit-code -- web/publico
@@ -58,7 +58,7 @@ Una clave no se borra nunca. Para dejar de reconocerla se añade a su línea `va
 | `publico/` | El código que se sirve, tal cual: plantillas, estilo, icono y fuentes. El contenido no está aquí |
 | `publico/index.html` | La plantilla de la página, con las marcas `<!--G:…-->` vacías. Sin JavaScript (D26) |
 | `publico/privacidad.html` | La plantilla de la página de privacidad (#26). Su texto, entre `<!--G:privacidad-->`, sale de `documentos/privacidad.md`; el pie es el mismo de `index.html` |
-| `publico/estilo.css` | Todo el aspecto. Solo lo que usa la página; el resto está en `demo/estilo.css`. El final, entre `/*G:red*/` y `/*/G:red*/`, lo escribe `genera.py`: el tramo del scroll en el que crece cada trazo de la red |
+| `publico/estilo.css` | Todo el aspecto. Solo lo que usa la página; el resto está en `demo/estilo.css`. El final, entre `/*G:red*/` y `/*/G:red*/`, lo escribe `genera.py`: el tramo del scroll en el que crece cada trazo de la red. Las direcciones de las fuentes (`url("fuentes/…?v=…")`) también las escribe `genera.py`, con la huella de cada fichero (#71) |
 | `publico/favicon.svg` | El icono de la pestaña: una seta como las de la cabecera, tierra sobre albero. Escrito a mano |
 | `contenido/tarjeta.png` | La imagen de la tarjeta al compartir (Open Graph), de 1200×630. La dibuja `genera.py` con el color de la superficie, las setas y el arranque de la red de `publico/estilo.css` y la propia página, y la marca de `marca.json` (#48). No se edita a mano ni se versiona |
 | `publico/fuentes/` | Atkinson Hyperlegible Next para el texto (subconjunto latino de Fontsource) y Recursive Casual y Recursive Mono Casual para la marca y las huellas (D39), todas con licencia SIL OFL 1.1, servidas desde aquí: la página no pide nada a terceros |
@@ -103,6 +103,7 @@ Una clave no se borra nunca. Para dejar de reconocerla se añade a su línea `va
 - La tarjeta al compartir apunta a `URL` de `genera.py` (hoy `https://asociacionmycelium.org/`): si la página se publica en otro dominio (#15), se cambia ahí y se regenera. La imagen solo se reescribe si cambian sus píxeles, y el generador se para si `estilo.css` no da los colores o si pesa 300 KB o más.
 - La página cumple la CSP de `cabeceras`: ni `style=`, ni `<style>`, ni `<script>` (tampoco con nonce), ni manejadores `on…=`, ni recursos de fuera, y en `estilo.css` ni `@import` ni `url()` de fuera. Si no, el generador se para. Por eso las variables de cada trazo de la red van en `estilo.css` y no en el atributo `style`.
 - `cabeceras` lleva exactamente las de `CABECERAS` en `genera.py`; si no, el generador se para. Para cambiar una cabecera se cambian las dos, y #15 la recoge del fichero.
+- `estilo.css` y cada fuente van con su huella en la dirección (`estilo.css?v=…`, `fuentes/….woff2?v=…`: los 12 primeros caracteres del SHA-256 del fichero), como la tarjeta. Tras una release, la página nueva pide el CSS y las fuentes de su versión, aunque la caché de Cloudflare o la del navegador guarden los de antes con la dirección vieja (#71). Las escribe `genera.py`: en `estilo.css`, en cada `url()` de `fuentes/`; en las dos páginas, en el bloque `<!--G:recursos-->` del `<head>`, con las fuentes de `PRECARGA` (con la misma dirección que en `estilo.css`) y el propio `estilo.css`. El generador se para si `estilo.css` pide una fuente que no está en `publico/fuentes/`, si la pide de otra forma que `url("fuentes/…")` o si se precarga una fuente que `estilo.css` no pide.
 
 ## Tests
 
@@ -131,7 +132,7 @@ Las pone el servidor de la imagen (#15), que las toma de `cabeceras` y las compr
 | `Strict-Transport-Security` | `max-age=31536000` | Un año solo por HTTPS. Sin `includeSubDomains`, para no forzar HTTPS en los nombres internos que cuelgan del dominio. Sin `preload` |
 | `Referrer-Policy` | `no-referrer` | Al seguir un enlace, el otro sitio no sabe de dónde viene la visita |
 | `X-Content-Type-Options` | `nosniff` | El navegador no adivina el tipo de un fichero |
-| `Cache-Control`, solo en `/fuentes/*` | `public, max-age=31536000, immutable` | Las fuentes no cambian: se descargan una vez |
+| `Cache-Control`, solo en `/fuentes/*` | `public, max-age=31536000, immutable` | Una fuente se descarga una vez: si cambia, cambia la huella de su dirección (#71) y se pide de nuevo |
 
 Lo que sirve Cloudflare en prod puede llevar ese script de más, con el nonce de la respuesta. El resto del HTML es idéntico al `index.html` del contenido generado: el de la imagen `transparencia-contenido` del entorno, el mismo que deja `genera.py` en `web/contenido/` con esa versión y ese commit de `documentos`.
 

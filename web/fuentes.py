@@ -16,8 +16,9 @@ genera.py no la usa y la imagen no la lleva. Necesita fontTools y brotli
 
   python3 web/fuentes.py <ruta a Recursive[CASL,CRSV,MONO,slnt,wght].ttf>
 
-Los ficheros salen con un nombre nuevo si cambian sus ejes: /fuentes/* se sirve
-con caché inmutable de un año (cabeceras).
+/fuentes/* se sirve con caché inmutable de un año (cabeceras), pero cada
+dirección lleva la huella del fichero, que pone genera.py (#71): una fuente
+recortada de nuevo se pide de nuevo aunque conserve el nombre.
 """
 import sys
 from pathlib import Path

@@ -1,4 +1,5 @@
 """La página: con las mismas fuentes sale igual, nunca se escribe en el web/publico/ real, el contenido sale aparte de las plantillas (D38) y no promete el voto de cada cargo (D37)."""
+import hashlib
 import re
 import subprocess
 
@@ -248,3 +249,96 @@ def test_la_direccion_de_la_tarjeta_cambia_con_sus_pixeles(documentos, contenido
     crudo = genera.crudo_png(contenido / "tarjeta.png")
     assert m.group(1) == f"{genera.URL}tarjeta.png?v={genera.version_tarjeta(crudo)}"
     assert genera.version_tarjeta(crudo) != genera.version_tarjeta(crudo + b"\x00")
+
+
+# ---------- Huellas en la dirección (#71) ----------
+
+FUENTE_CON_HUELLA = re.compile(r'url\("fuentes/([^"?]+)\?v=([0-9a-f]+)"\)')
+URL_CSS = re.compile(r"url\(\s*['\"]?([^'\")]*)")
+LINK_HREF = re.compile(r'<link [^>]*href="([^"]+)"')
+PRECARGA_HREF = re.compile(r'<link rel="preload" href="([^"]+)"')
+ITALICA = "atkinson-hyperlegible-next-latin-wght-italic.woff2"
+RECURSIVE = "recursive-casual-latin-wght-normal.woff2"
+
+
+def huella_de(ruta):
+    """La huella de un fichero, calculada aquí y no con genera.huella."""
+    return hashlib.sha256(ruta.read_bytes()).hexdigest()[:12]
+
+
+def direcciones_de_fuentes(publico):
+    """Cada fuente que pide estilo.css, con su dirección entera (fuentes/X?v=H)."""
+    css = (publico / "estilo.css").read_text(encoding="utf-8")
+    return {nombre: f"fuentes/{nombre}?v={v}" for nombre, v in FUENTE_CON_HUELLA.findall(css)}
+
+
+def test_huella_de_cada_direccion_es_la_del_fichero_que_se_sirve(documentos, publico, contenido):
+    genera.main()
+    css = (publico / "estilo.css").read_text(encoding="utf-8")
+    fuentes = FUENTE_CON_HUELLA.findall(css)
+    assert fuentes, "estilo.css no pide ninguna fuente"
+    for nombre, v in fuentes:
+        assert v == huella_de(publico / "fuentes" / nombre), nombre
+    sin_huella = [u for u in URL_CSS.findall(css) if u.strip().startswith("fuentes/") and "?v=" not in u]
+    assert sin_huella == []
+    estilo = f'<link rel="stylesheet" href="estilo.css?v={huella_de(publico / "estilo.css")}">'
+    for nombre in ("index.html", "privacidad.html"):
+        html = (contenido / nombre).read_text(encoding="utf-8")
+        assert estilo in html, nombre
+        precargas = PRECARGA_HREF.findall(html)
+        assert len(precargas) == 2, (nombre, precargas)
+        for href in precargas:
+            assert f'url("{href}")' in css, (nombre, href)
+        for href in LINK_HREF.findall(html):
+            if href.startswith(("estilo.css", "fuentes/")):
+                assert "?v=" in href, (nombre, href)
+
+
+def test_huella_cambia_cuando_cambia_una_fuente(documentos, publico, contenido):
+    genera.main()
+    antes = direcciones_de_fuentes(publico)
+    html_antes = (contenido / "index.html").read_text(encoding="utf-8")
+    estilo_antes = re.search(r'href="(estilo\.css\?v=[0-9a-f]+)"', html_antes).group(1)
+    assert antes[RECURSIVE] in PRECARGA_HREF.findall(html_antes)
+    ruta = publico / "fuentes" / RECURSIVE
+    ruta.write_bytes(ruta.read_bytes() + b"\x00")
+    genera.main()
+    despues = direcciones_de_fuentes(publico)
+    html_despues = (contenido / "index.html").read_text(encoding="utf-8")
+    estilo_despues = re.search(r'href="(estilo\.css\?v=[0-9a-f]+)"', html_despues).group(1)
+    assert despues[RECURSIVE] != antes[RECURSIVE]
+    assert despues[RECURSIVE] in PRECARGA_HREF.findall(html_despues)
+    assert antes[RECURSIVE] not in PRECARGA_HREF.findall(html_despues)
+    assert estilo_despues != estilo_antes
+    assert despues[ITALICA] == antes[ITALICA]
+
+
+def para_sin_escribir(publico, contenido, match):
+    antes = instantanea(publico)
+    with pytest.raises(SystemExit, match=match):
+        genera.main()
+    assert instantanea(publico) == antes
+    assert not contenido.exists()
+
+
+def test_huella_para_si_el_estilo_pide_una_fuente_que_no_esta(documentos, publico, contenido):
+    ruta = publico / "estilo.css"
+    css = ruta.read_text(encoding="utf-8")
+    assert f"fuentes/{ITALICA}" in css
+    ruta.write_text(css.replace(f"fuentes/{ITALICA}", "fuentes/no-esta.woff2", 1), encoding="utf-8")
+    para_sin_escribir(publico, contenido, "no está en publico/fuentes")
+
+
+def test_huella_para_si_una_fuente_se_pide_sin_comillas(documentos, publico, contenido):
+    ruta = publico / "estilo.css"
+    # Con o sin la huella que ya le haya puesto una pasada anterior del generador.
+    css, n = re.subn(rf'url\("fuentes/{re.escape(ITALICA)}(?:\?v=[0-9a-f]*)?"\)', f"url(fuentes/{ITALICA})",
+                     ruta.read_text(encoding="utf-8"), count=1)
+    assert n == 1
+    ruta.write_text(css, encoding="utf-8")
+    para_sin_escribir(publico, contenido, "se quedaría sin huella")
+
+
+def test_huella_para_si_se_precarga_una_fuente_que_el_estilo_no_pide(documentos, publico, contenido, monkeypatch):
+    monkeypatch.setattr(genera, "PRECARGA", (*genera.PRECARGA, "no-esta.woff2"))
+    para_sin_escribir(publico, contenido, "no la pide")
