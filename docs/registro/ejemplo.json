@@ -1,0 +1,260 @@
+{
+  "formato": "transparencia/v1/registro",
+  "entidad": "asociacion-de-ejemplo",
+  "entradas": [
+    {
+      "cabecera": {
+        "entidad": "asociacion-de-ejemplo",
+        "n": 1,
+        "tipo": "apertura",
+        "fecha": "2026-01-20T02:00:00Z",
+        "anterior": null,
+        "contenido": "27b5fed4078d00e1768c496abba88dd3cf5b78e22ef60fd6081b8447490cb6c3"
+      },
+      "contenido": {
+        "formato": "transparencia/v1/apertura",
+        "entidad": "asociacion-de-ejemplo",
+        "nombre": "Asociación de ejemplo",
+        "moneda": "EUR",
+        "plan_contable": "PGC ESFL",
+        "ejercicio": "2026"
+      },
+      "nonce": "7491bdbab1548b6ac013112829702a4e43bc61090dcbc2d2c4285428446f62ea"
+    },
+    {
+      "cabecera": {
+        "entidad": "asociacion-de-ejemplo",
+        "n": 2,
+        "tipo": "asiento",
+        "fecha": "2026-01-20T02:00:00Z",
+        "anterior": "8c114da583805a21907ab1de19c7f1c8391f8032cee623f1df3c17490ba37539",
+        "contenido": "8766e80e96e1e7c7278e5a7799e17dc1132d3e7b013e60cc206899a23d49898c"
+      },
+      "contenido": {
+        "formato": "transparencia/v1/asiento",
+        "fecha": "2026-01-12",
+        "referencia": "ERP/2026/0001",
+        "descripcion": "Cuota anual de una persona socia",
+        "lineas": [
+          {
+            "cuenta": "572",
+            "descripcion": "Banco",
+            "debe": 3000,
+            "haber": 0
+          },
+          {
+            "cuenta": "720",
+            "descripcion": "Cuotas de asociados",
+            "debe": 0,
+            "haber": 3000
+          }
+        ],
+        "contraparte": {
+          "tipo": "persona_fisica"
+        }
+      },
+      "nonce": "025efe7d90fbebd316a5a36bccb83c63bd477ca36acdbe4bccaac9cadcf3b153"
+    },
+    {
+      "cabecera": {
+        "entidad": "asociacion-de-ejemplo",
+        "n": 3,
+        "tipo": "asiento",
+        "fecha": "2026-01-20T02:00:00Z",
+        "anterior": "9b98b75b064f511738e7aeaed064f176f4a5db30e43d3cbbdcf650ec166359a0",
+        "contenido": "0b723c88bf45bb76f923416c43848288416a72f6a11f7b6e0a7f1349d98e2a1f"
+      },
+      "contenido": {
+        "formato": "transparencia/v1/asiento",
+        "fecha": "2026-01-14",
+        "referencia": "ERP/2026/0002",
+        "descripcion": "Alojamiento de la página, enero",
+        "lineas": [
+          {
+            "cuenta": "629",
+            "descripcion": "Otros servicios",
+            "debe": 1210,
+            "haber": 0
+          },
+          {
+            "cuenta": "572",
+            "descripcion": "Banco",
+            "debe": 0,
+            "haber": 1210
+          }
+        ],
+        "contraparte": {
+          "tipo": "persona_juridica",
+          "nombre": "Alojamientos de Ejemplo S.L."
+        },
+        "justificante": "75ddbc927e35bc1e3f7a0a3e477d96298d08ba96dea15cf7283804ed8eca6859"
+      },
+      "nonce": "15f945668558a3c241ebc0ae04f87eb6eaabbcf84fe77585f587690bd69e732a"
+    },
+    {
+      "cabecera": {
+        "entidad": "asociacion-de-ejemplo",
+        "n": 4,
+        "tipo": "asiento",
+        "fecha": "2026-01-20T02:00:00Z",
+        "anterior": "13b64fd9f78d29fd7e93024a39772bb7c74f0b08f1a220bfd4f73b88173ad320",
+        "contenido": "cbabc4c35f1111f9fd869ba55cf08fc1988c4f609f34d4bea46b114e967a9f91"
+      },
+      "contenido": null,
+      "nonce": null
+    },
+    {
+      "cabecera": {
+        "entidad": "asociacion-de-ejemplo",
+        "n": 5,
+        "tipo": "asiento",
+        "fecha": "2026-01-20T02:00:00Z",
+        "anterior": "9034b32a8c3ab759ebf37a26241efa3a6f755692bad3b8ddcacbe54ad9204747",
+        "contenido": "36769a9dcc08f4e3152a2c31c646426cc5fd5a5aec8ee226a714441ddfd016da"
+      },
+      "contenido": {
+        "formato": "transparencia/v1/asiento",
+        "fecha": "2026-01-16",
+        "referencia": "ERP/2026/0004",
+        "descripcion": "Donación",
+        "lineas": [
+          {
+            "cuenta": "572",
+            "descripcion": "Banco",
+            "debe": 5000,
+            "haber": 0
+          },
+          {
+            "cuenta": "740",
+            "descripcion": "Donaciones",
+            "debe": 0,
+            "haber": 5000
+          }
+        ],
+        "contraparte": {
+          "tipo": "persona_fisica"
+        }
+      },
+      "nonce": "8236e7e03d128a317f4a73abc3bd3c053215a47e6c8f6ae989fdaa73546a6a5f"
+    },
+    {
+      "cabecera": {
+        "entidad": "asociacion-de-ejemplo",
+        "n": 6,
+        "tipo": "asiento",
+        "fecha": "2026-01-23T02:00:00Z",
+        "anterior": "308416c9d976f6fe04b8f1e5794e8170bf4a009f0938d0aad1e0ab68bcc65aa1",
+        "contenido": "3c22695b8fb94c5774ea3c9ac0d8d9ce64eebe1cbf53d5025882894099b72db4"
+      },
+      "contenido": {
+        "formato": "transparencia/v1/asiento",
+        "fecha": "2026-01-19",
+        "referencia": "ERP/2026/0005",
+        "descripcion": "Corrección: el alojamiento de enero eran 10,00 €, no 12,10 €",
+        "lineas": [
+          {
+            "cuenta": "572",
+            "descripcion": "Banco",
+            "debe": 210,
+            "haber": 0
+          },
+          {
+            "cuenta": "629",
+            "descripcion": "Otros servicios",
+            "debe": 0,
+            "haber": 210
+          }
+        ],
+        "contraparte": {
+          "tipo": "persona_juridica",
+          "nombre": "Alojamientos de Ejemplo S.L."
+        },
+        "corrige": 3
+      },
+      "nonce": "d923f1f8323aedeeace9b7ac530fb91f8374ae32b43cf15383c6f35aa4405481"
+    },
+    {
+      "cabecera": {
+        "entidad": "asociacion-de-ejemplo",
+        "n": 7,
+        "tipo": "asiento",
+        "fecha": "2026-01-23T02:00:00Z",
+        "anterior": "95f2784d9c64b712ad0e024ebe9ee5aaee0b248b2ec0056ee1c4a2e2adbb7c18",
+        "contenido": "97bdeab137e4690e4ef2b2de3e795355d6e6f1853649cf6c0ef56b9d4053966d"
+      },
+      "contenido": {
+        "formato": "transparencia/v1/asiento",
+        "fecha": "2026-01-15",
+        "referencia": "ERP/2026/0003",
+        "descripcion": "Reembolso de un gasto adelantado",
+        "lineas": [
+          {
+            "cuenta": "629",
+            "descripcion": "Otros servicios",
+            "debe": 2550,
+            "haber": 0
+          },
+          {
+            "cuenta": "572",
+            "descripcion": "Banco",
+            "debe": 0,
+            "haber": 2550
+          }
+        ],
+        "contraparte": {
+          "tipo": "persona_fisica"
+        },
+        "sustituye": 4
+      },
+      "nonce": "0be1a5425cc80ee088b7105330683d7448c8a69c25e0d2fa8c5cd96b998bedf7"
+    }
+  ],
+  "lotes": [
+    {
+      "entidad": "asociacion-de-ejemplo",
+      "desde": 1,
+      "hasta": 5,
+      "cabeza": "308416c9d976f6fe04b8f1e5794e8170bf4a009f0938d0aad1e0ab68bcc65aa1",
+      "corte": "2026-01-17",
+      "firmante": "agente",
+      "firma": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAggQC8cWcWV0bkm0j1CzlAej0/5h\nkoBEYMqjNHM8rpS3cAAAASdHJhbnNwYXJlbmNpYS1sb3RlAAAAAAAAAAZzaGE1MTIAAABT\nAAAAC3NzaC1lZDI1NTE5AAAAQNC7X4cPsVj97b9UJfI12IlluWXcSdocCocxROd//icn63\nc2p5aqsiy95kFZaSMJETSv24s9SVsq/Ljk+aWDTgc=\n-----END SSH SIGNATURE-----\n"
+    },
+    {
+      "entidad": "asociacion-de-ejemplo",
+      "desde": 6,
+      "hasta": 7,
+      "cabeza": "978e82dd0a3f2868681507998706fd491ca4664e2cee6519dcfc9079290c795b",
+      "corte": "2026-01-20",
+      "firmante": "agente",
+      "firma": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAggQC8cWcWV0bkm0j1CzlAej0/5h\nkoBEYMqjNHM8rpS3cAAAASdHJhbnNwYXJlbmNpYS1sb3RlAAAAAAAAAAZzaGE1MTIAAABT\nAAAAC3NzaC1lZDI1NTE5AAAAQDUZnRc/ugBA5kJ91cU+fG5W/j5/dqSUDdVcLwAEGqYHzN\ndjcenHz6IWQrcFYhhn3t7RV4y32/2istc8/x0eogA=\n-----END SSH SIGNATURE-----\n"
+    }
+  ],
+  "sellos": [
+    {
+      "hasta": 5,
+      "cabeza": "308416c9d976f6fe04b8f1e5794e8170bf4a009f0938d0aad1e0ab68bcc65aa1",
+      "nonce": "857836749d2bc21bbce26e2f09a3d836c9da05826f84af65288e168b2ea515e3",
+      "c": "a0a975267b5d51a6e53701401e9f3627a837481c0587fb52e944fef71e68803c",
+      "pruebas": [
+        {
+          "servicio": "opentimestamps",
+          "prueba": null,
+          "nota": "ejemplo: sin enviar"
+        }
+      ]
+    },
+    {
+      "hasta": 7,
+      "cabeza": "978e82dd0a3f2868681507998706fd491ca4664e2cee6519dcfc9079290c795b",
+      "nonce": "6cf195c4a2eaf4e04ce78bb4b915c0b8d9fc1a101413212a1e6a505ed927d6c2",
+      "c": "ba90863e325b5bdb30bf5cdc7a8b7ad85a470f1f34ae50923a79dbf2b8dfbd82",
+      "pruebas": [
+        {
+          "servicio": "opentimestamps",
+          "prueba": null,
+          "nota": "ejemplo: sin enviar"
+        }
+      ]
+    }
+  ]
+}
