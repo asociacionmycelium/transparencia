@@ -5,7 +5,7 @@
 <!--
 La línea de arriba es lo que lee release-prod.yml, y la compara ENTERA. Tres valores, no dos.
 Formato exacto, sin adornos: **Veredicto: APTO**
-Este repositorio es público: ni la dirección de QA, ni nodos, ni el repositorio de despliegue,
+Este repositorio es público: ni la dirección de QA en la red local, ni la orden de `--remoto`, ni nodos, ni el repositorio de despliegue,
 ni la cuenta de nadie, ni datos de socios.
 -->
 
@@ -27,6 +27,7 @@ ni la cuenta de nadie, ni datos de socios.
 | Servidor (S1–S3) | 3 | | | |
 | Contenido (C1–C5) | 5 | | | |
 | Logs (L1–L2) | 2 | | | |
+| Borde (B1–B4) | 4 | | | |
 | Navegador (N1–N5) | 5 | | | |
 | Persona (H1) | 1 | | | |
 

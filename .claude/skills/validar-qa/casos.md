@@ -42,6 +42,19 @@ Un caso ✖ es **P0** salvo que la columna diga otra cosa.
 | L1 | Auto | Una petición con `X-Forwarded-For`, `CF-Connecting-IP`, `User-Agent`, `Referer` y query inventados no deja ninguno de esos valores en `kubectl logs` |
 | L2 | Auto | nginx no pone cookies |
 
+## Borde (D40, #73)
+
+Por la dirección pública de QA, `https://qa.asociacionmycelium.org` (`--publica`), que está detrás de
+Cloudflare en la misma zona que prod: lo que no se ve por el port-forward. B1–B3 piden con el
+User-Agent de un navegador. Si la dirección no responde, salen «—» y la validación no puede dar APTO.
+
+| Id | Quién | Qué se comprueba |
+|---|---|---|
+| B1 | Auto | El HTML que da el borde en `/`, `/index.html` y `/privacidad.html` es el que genera C5. Si el `web/cabeceras` de la etiqueta lleva `no-transform` (D41), byte a byte; si no, la única diferencia admitida son los `<script>` que inserta Cloudflare, con el nonce de la CSP y `__CF$cv$params` o `/cdn-cgi/`. Necesita C5 |
+| B2 | Auto | Las cabeceras de `/*` del `web/cabeceras` de la etiqueta llegan por Cloudflare en `/`, con un nonce distinto en cada respuesta. No mira cookies ni `Server`: ahí manda Cloudflare |
+| B3 | Auto | El estilo y las fuentes que pide la página (el `<link>` del estilo, las precargas y los `url()` de `estilo.css`, con su `?v=` si lo llevan, #71) llegan del borde idénticos a los de la etiqueta. Si no, dice `cf-cache-status` y `age`: la caché de borde sirve los de otra versión |
+| B4 | Auto | Con el User-Agent de curl, Cloudflare reta (403 y `cf-mitigated: challenge`): Bot Fight Mode sigue activo (D41). Se lanza desde un equipo externo con `--remoto "<orden>"`, porque desde algunas redes el reto no sale. Sin `--remoto`, o si desde ese equipo no sale el reto, «—» |
+
 ## Navegador
 
 En Playwright, contra el port-forward, primero a 390×844 y después a 1440×900. Lo que se evalúa en la página:

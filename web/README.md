@@ -190,7 +190,7 @@ docker run --rm -d --name web --read-only --tmpfs /tmp --user 101:101 -v "$PWD/w
 python3 web/imagen/comprueba.py http://127.0.0.1:8080 --contenido web/contenido
 ```
 
-`comprueba.py` pide la raíz, `privacidad.html`, una fuente y una ruta que no existe. Compara cada cabecera con `cabeceras`, comprueba que el nonce cambia en cada petición, que no hay cookies y que el servidor no dice su versión. Vale igual contra QA desde la red local. Contra prod no vale tal cual, porque Cloudflare añade su script de detección de bots y sus cookies `__cf_bm` y `cf_clearance` (D33).
+`comprueba.py` pide la raíz, `privacidad.html`, una fuente y una ruta que no existe. Compara cada cabecera con `cabeceras`, comprueba que el nonce cambia en cada petición, que no hay cookies y que el servidor no dice su versión. Vale igual contra QA desde la red local. Contra prod, o contra la dirección pública de QA (D40), no vale tal cual, porque Cloudflare añade su script de detección de bots y sus cookies `__cf_bm` y `cf_clearance` (D33). Lo que llega por Cloudflare lo miran los casos del borde de `validar-qa` (B1–B4).
 
 **En GitHub** lo hace `.github/workflows/imagen.yml`. En cada pull request construye la imagen, genera el contenido y la arranca como en el clúster (solo lectura, uid 101, sin capacidades, con el contenido montado), pasa `comprueba.py` y comprueba que los logs no guardan ni la IP, ni el `User-Agent`, ni el `Referer`, ni la query. En cada push a `main`, y cuando se lanza a mano, hace lo mismo y además publica la imagen multiarquitectura como `sha-<7 primeros del commit>`. No despliega: a QA se llega con una release `vX.Y.Z` y a prod con `release-prod`, que promocionan el mismo digest sin reconstruir (D32).
 
@@ -212,7 +212,7 @@ Los manifiestos están, de forma temporal, en un repositorio GitOps de fuera de 
 
 ### Llevar a prod
 
-Primero se valida la versión en QA con la skill `/validar-qa vX.Y.Z` (`.claude/skills/validar-qa/`). Se ejecuta desde la red local, por un port-forward al Service de QA, y termina con un informe en `.claude/qa-reports/vX.Y.Z.md`, que se sube a `main` como cualquier otro cambio. La épica de la versión tiene que llevar `vX.Y.Z — ` al principio del título para que el flujo diga si se puede validar.
+Primero se valida la versión en QA con la skill `/validar-qa vX.Y.Z` (`.claude/skills/validar-qa/`). Se ejecuta desde la red local, por un port-forward al Service de QA, y además por la dirección pública de QA, `qa.asociacionmycelium.org`, que está detrás de Cloudflare en la misma zona que prod (D40): ahí mira el HTML con lo que inserta Cloudflare, las cabeceras, el estilo y las fuentes de la caché de borde y el reto de Bot Fight Mode, este último desde un equipo externo. Termina con un informe en `.claude/qa-reports/vX.Y.Z.md`, que se sube a `main` como cualquier otro cambio. La épica de la versión tiene que llevar `vX.Y.Z — ` al principio del título para que el flujo diga si se puede validar.
 
 Después se lanza a mano `release-prod` desde Actions, sobre `main`, con la misma versión. No construye ni etiqueta nada: es una puerta. Solo escribe en el overlay de prod la versión y el digest que corre QA si se cumplen las cinco condiciones:
 
