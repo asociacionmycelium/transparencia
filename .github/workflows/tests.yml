@@ -1,0 +1,26 @@
+# Pasa la batería de tests (tests/) en cada push y en cada pull request.
+# pytest y sus dependencias van fijados con hash en tests/requirements.txt.
+# Los tests no usan el repositorio documentos: llevan sus fuentes de ejemplo (tests/fuentes).
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instala pytest
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --require-hashes --only-binary=:all: -r tests/requirements.txt
+      - name: Pasa los tests
+        run: '"$RUNNER_TEMP/venv/bin/python" -B -m pytest -q -p no:cacheprovider'

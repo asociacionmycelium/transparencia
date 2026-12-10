@@ -111,11 +111,13 @@ Una clave no se borra nunca. Para dejar de reconocerla se añade a su línea `va
 uv run pytest
 ```
 
+Sin `uv`, con un entorno virtual y las versiones fijadas con hash que usa el CI: `python3 -m venv /tmp/venv && /tmp/venv/bin/pip install --require-hashes -r tests/requirements.txt && /tmp/venv/bin/python -B -m pytest -q -p no:cacheprovider`. El workflow `tests` los pasa en cada push y en cada pull request.
+
 Usan fuentes de ejemplo propias (`tests/fuentes/`), sin el repositorio `documentos`, y escriben sobre una copia de `publico/` en un directorio temporal: aquí no tocan nada. La página generada se lee de la copia del contenido, no de `publico/`. Si un test escribe en el `publico/` de aquí, la batería falla al terminar y dice qué ficheros han cambiado. Comprueban que cada seta tiene su brote y que la red para si falta uno, que ninguna rama empieza a crecer antes de que su madre llegue, que con la misma semilla la red sale igual y que con las mismas fuentes la página no cambia al regenerar.
 
 `tests/test_contenido.py` prueba `contenido.py` (la puerta de firmas con un `documentos` de prueba firmado con una clave temporal, `valid-before`, la etiqueta, «sin cambios», `lee` y `escribe`) y que `contenido.sh --solo-prueba` se niega con una sesión de GHCR abierta. `tests/test_imagen.py` prueba la configuración de nginx, que las dos imágenes comparten base y `comprueba.py --contenido`.
 
-`uv run pytest` corre también `tests/test_triaje.py`, que prueba el triaje de la skill `revisar-backlog` (D36) sin llamar a `gh` y sin usar `tests/fuentes/` ni `publico/`: si falla, el fallo está en `.claude/skills/revisar-backlog/scripts/triaje.py`, no en `web/`.
+La batería lleva también `tests/test_registro.py`, que prueba el registro de cuentas y su verificador de referencia (`docs/registro/`, D43–D46). Y `tests/test_triaje.py`, que prueba el triaje de la skill `revisar-backlog` (D36) sin llamar a `gh` y sin usar `tests/fuentes/` ni `publico/`: si falla, el fallo está en `.claude/skills/revisar-backlog/scripts/triaje.py`, no en `web/`.
 
 ## Contraste
 Medido con WCAG 2 (mínimo AA, 4,5:1) el 26/11/2026 (#6). Sobre `--tierra`: texto y enlaces 12,98:1, tenue 6,74:1, lila 6,27:1, albero 7,82:1; tinta sobre albero, 8,53:1.

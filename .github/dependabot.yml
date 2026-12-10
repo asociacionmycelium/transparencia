@@ -7,6 +7,13 @@ updates:
       interval: weekly
     commit-message:
       prefix: "ci"
+  # pytest y sus dependencias para el CI, fijados con hash (tests/requirements.txt).
+  - package-ecosystem: pip
+    directory: /tests
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
   # Las imágenes base de web/imagen/Dockerfile van fijadas por digest.
   - package-ecosystem: docker
     directory: /web/imagen
