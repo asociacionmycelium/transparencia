@@ -108,6 +108,8 @@ Responde al conflicto entre el registro que no se borra y el derecho de supresi�
   2. se destruyen el contenido y el nonce del original.
 
   Las sumas siguen cuadrando, porque cuenta el sustituto. La cadena sigue verificando, porque su cabecera se queda. El verificador avisa de que hay un contenido borrado.
+- **El registro real no va en git.** Vive en el almacenamiento de la plataforma, donde un contenido se puede borrar de verdad. En git, el contenido borrado seguiría en el historial. El ejemplo de [`registro/`](registro/README.md) sí está en git porque es inventado.
+- **Las copias de fuera no se pueden borrar.** Quien descargó una exportación antes de la supresión conserva el dato. Por eso nada sale con nombre por defecto, y quien consiente debe saberlo antes de consentir.
 - **Lo que queda del original** es su cabecera, con un compromiso cuyo nonce ya no existe. Es la misma construcción que analiza [`documentos/analisis/votacion-electronica-y-actas.md`](https://github.com/asociacionmycelium/documentos/blob/main/analisis/votacion-electronica-y-actas.md#6-sellos-de-tiempo-y-cadenas-de-bloques), §6, con sus citas cotejadas. Ahí está lo que dicen las directrices del EDPB y lo que no está verificado.
 - **Siguen pendientes:** la base jurídica de cada tratamiento, la EIPD y el registro de actividades de tratamiento (P-013).
 
