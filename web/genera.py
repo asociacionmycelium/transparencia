@@ -257,7 +257,7 @@ def desde_fuera(texto):
 
 
 def asuntos():
-    """Los asuntos de junta/pendientes.md, agrupados por estado en el orden en que aparece cada uno (#52): un <details> por estado con su cuenta, abierto solo el de ESTADO_ABIERTO, y cada asunto con su dirección (#p-001). Para si un id no es P-NNN, si se repite o si un asunto no tiene estado."""
+    """Los asuntos de junta/pendientes.md, agrupados por estado en el orden en que aparece cada uno (#52): un <details> por estado con su cuenta, abierto solo el de ESTADO_ABIERTO, y cada asunto con su dirección (#p-001). Para si un id no es P-NNN, si se repite o si un asunto no tiene estado o solo tiene un paréntesis (#64)."""
     grupos, vistos, cabecera = {}, set(), None
     for linea in leer(DOCUMENTOS / "junta" / "pendientes.md").splitlines():
         if not linea.startswith("|"):
@@ -287,6 +287,8 @@ def asuntos():
         if m:
             grupo, dentro = m.group(1), m.group(2)
             matiz = f"<small>{escape(dentro[:1].upper() + dentro[1:])}</small>"
+        if not grupo:
+            para(f"el asunto {id_} de pendientes.md no tiene estado, solo un paréntesis: {estado}")
         clave = grupo.casefold()
         if clave not in grupos:
             grupos[clave] = (grupo, [])
