@@ -2,9 +2,10 @@
 
 ## RGPD frente al log inmutable (conflicto principal pendiente)
 - El derecho de supresión (art. 17 RGPD) choca con un registro que no se puede borrar. No es absoluto (art. 17.3), pero se aplica, por ejemplo, si la persona retira su consentimiento (17.1.b) o se opone (17.1.c). Los seudónimos y los hashes que se pueden vincular a una persona siguen siendo datos personales (considerando 26).
-- Solución de diseño propuesta:
-  - En el log **nunca** entran datos personales: solo seudónimos y hashes.
-  - Lo que haya que poder borrar se cifra con una clave por persona que se destruye cuando toca (*crypto-shredding*). Que destruir la clave cuente como supresión: **NO VERIFICADO**.
+- Solución de diseño propuesta, en [`08`](08-registro-de-cuentas.md#protección-de-datos) (#78, pendiente de decidir):
+  - En la cadena **nunca** entran datos personales: solo cabeceras con números, fechas y hashes. Cada contenido va aparte, comprometido con un nonce propio.
+  - Para suprimir un dato publicado, un asiento nuevo sustituye al original sin el dato, y se destruyen el contenido y el nonce del original. La cadena sigue verificando y las sumas siguen cuadrando. Es la construcción de la plataforma `votaciones`. Lo que queda del original es una cabecera con un compromiso sin nonce: el análisis de las directrices del EDPB está en [`documentos/analisis/votacion-electronica-y-actas.md`](https://github.com/asociacionmycelium/documentos/blob/main/analisis/votacion-electronica-y-actas.md#6-sellos-de-tiempo-y-cadenas-de-bloques), §6.
+  - La propuesta anterior era cifrar lo que haya que poder borrar con una clave por persona y destruir la clave (*crypto-shredding*). Se descarta, porque así el dato cifrado se queda. Que destruir la clave cuente como supresión: **NO VERIFICADO**.
 - Pendiente: base jurídica de cada tratamiento, registro de actividades de tratamiento (art. 30 RGPD; la exención para menos de 250 personas no vale porque el tratamiento no es ocasional) y, casi con seguridad, **EIPD** (art. 35 RGPD). Reúne varios criterios de la lista de la AEPD: biometría si se compara la foto o se usa KYC, nuevas tecnologías y decisiones automáticas sobre quién puede votar.
 
 ## Niveles de visibilidad
