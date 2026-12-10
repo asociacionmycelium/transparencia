@@ -79,7 +79,8 @@ def test_cada_asunto_tiene_su_direccion(documentos):
     (FILAS + [("P-101", "Otra vez el calendario.", "pendiente")], "sale dos veces"),
     (FILAS + [("X-1", "Un asunto con un id raro.", "pendiente")], "no es P-NNN"),
     (FILAS + [("P-107", "Un asunto sin estado.", "")], "no tiene estado"),
-], ids=["id-repetido", "id-mal-formado", "estado-vacio"])
+    (FILAS + [("P-107", "Un asunto con el estado entre paréntesis.", "(tras la inscripción)")], "P-107 de pendientes.md no tiene estado, solo un paréntesis"),
+], ids=["id-repetido", "id-mal-formado", "estado-vacio", "estado-solo-parentesis"])
 def test_para_sin_escribir_nada(documentos, publico, contenido, filas, mensaje):
     escribe_pendientes(documentos, filas)
     antes = instantanea(publico)
