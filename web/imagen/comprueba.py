@@ -9,6 +9,10 @@ la raíz, privacidad.html, una fuente y una ruta que no existe (un 404 también 
 cabecera con web/cabeceras, con el nonce como 32 caracteres hexadecimales que cambian en cada
 petición, y además que no hay cookies y que el servidor no dice su versión.
 
+La raíz y privacidad.html solo dan 200 con el contenido montado en /srv/contenido (D38, #54): la
+imagen de código no lleva las páginas, y sin el contenido las dos dan 404 y esta comprobación
+falla. En local se monta el que deja genera.py en web/contenido (web/README.md, «Imagen»).
+
 Con `--contenido DIR` (D38, #54), además pide /, /index.html, /privacidad.html y /tarjeta.png y
 comprueba que cada cuerpo es byte a byte su fichero de DIR (/ contra index.html): que la imagen
 sirve justo el contenido generado.

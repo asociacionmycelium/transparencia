@@ -25,8 +25,13 @@ Los únicos datos escritos aquí son ESTADO (constitución e inscripción) y LLE
 que aquí falta (cuentas, acuerdos, propuestas, datos) está allí con datos de
 ejemplo, y llega a esta página cuando haya datos de verdad (issues #2 a #5).
 
-Las firmas de documentos se comprueban contra las claves de web/firmantes, y el
-guion se para si una fuente cambia de forma, si una seta se queda sin filamento
+Las firmas de documentos se comprueban contra las claves de web/firmantes, pero
+este guion no se para si una firma no es buena: solo marca cada cambio de la
+tabla como «Verificada» o «No comprobada». La puerta que no deja publicar nada si
+un cambio que la página usa o enseña no está firmado es puerta() en
+web/contenido.py (D38, #54).
+
+El guion se para si una fuente cambia de forma, si una seta se queda sin filamento
 o si un hueco (class="hueco") pierde hidden, si una sección con hueco no dice cuándo llegan sus datos, si el texto escrito a mano de una página promete el voto de cada cargo o quién se apartó (D37), si la página lleva algo que la CSP de web/cabeceras bloquearía o si web/cabeceras no lleva exactamente las cabeceras de CABECERAS: mejor no publicar que publicar algo roto.
 También se para si una marca de una plantilla no queda vacía o no está en la página generada.
 
