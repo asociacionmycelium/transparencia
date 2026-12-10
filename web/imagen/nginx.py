@@ -8,14 +8,18 @@ web/cabeceras es la única fuente de las cabeceras, en formato `_headers`: una r
 - `/*` va al nivel de `server`, con `always` para que un 404 también lleve la CSP.
 - `/algo/*` pasa a `location /algo/`. En nginx, un `add_header` dentro de una location anula
   todos los heredados, así que allí se repiten los de `/*` y después se ponen los suyos.
+- Una ruta sin `*` es exacta (`/`, `/index.html`, `/privacidad.html`) y solo vale si la imagen ya
+  tiene su `location =`, la del contenido: allí se repiten las de `/*` y se ponen las suyas. El
+  HTML lleva así `Cache-Control: no-transform` (D41).
 - La marca `{NONCE}` se cambia por `$request_id`: 128 bits aleatorios en cada petición. El nonce
-  es para el script de detección de bots que inyecta Cloudflare; la página no lleva JavaScript.
+  se queda por si Cloudflare vuelve a insertar su script de detección de bots, que con
+  `no-transform` en el HTML no inserta (D41); la página no lleva JavaScript.
 
 Código y contenido van aparte (D38, #54). La imagen trae el código en /srv/pagina (`estilo.css`,
 `favicon.svg` y `fuentes/`). Lo que genera.py escribe con documentos (`index.html`,
 `privacidad.html` y `tarjeta.png`) lo deja el despliegue, de solo lectura, en /srv/contenido, y
-cada una de esas rutas tiene su `location =` con `root /srv/contenido`. Esas locations no ponen
-ningún `add_header`, así que heredan las del nivel `server`: las mismas que reciben hoy. Sin
+cada una de esas rutas tiene su `location =` con `root /srv/contenido`. Sin bloque exacto en
+web/cabeceras, esa location no pone ningún `add_header` y hereda las del nivel `server`. Sin
 contenido montado, `GET /` da 404 y el pod no queda listo; no hay página de reserva.
 
 Los logs no guardan la IP de quien visita (#25): ni `X-Forwarded-For`, ni `CF-Connecting-IP`, ni
@@ -62,6 +66,11 @@ def leer(texto):
     return bloques
 
 
+def exacta(ruta):
+    """Una ruta sin `*` es exacta: vale solo para esa dirección."""
+    return "*" not in ruta
+
+
 def location(ruta):
     """`/*` → None (nivel server); `/algo/*` → `/algo/`. Cualquier otra cosa es un error."""
     if ruta == "/*":
@@ -93,6 +102,9 @@ def comprobar(bloques):
     rutas = [r for r, _ in bloques]
     if len(set(rutas)) != len(rutas):
         raise Error("hay una ruta repetida")
+    for ruta in rutas:
+        if exacta(ruta) and ruta != "/" and ruta not in RUTAS_CONTENIDO:
+            raise Error(f"ruta exacta sin location propia en la imagen: {ruta!r}")
     generales = dict((n.lower(), v) for r, cab in bloques if r == "/*" for n, v in cab)
     if not generales:
         raise Error("falta el bloque /* con las cabeceras de toda la página")
@@ -110,8 +122,24 @@ def comprobar(bloques):
 def generar(bloques):
     comprobar(bloques)
     generales = next(cab for r, cab in bloques if r == "/*")
+    exactas = {r: cab for r, cab in bloques if exacta(r)}
+
+    def propias_de(ruta):
+        """Las líneas de add_header de la `location =` de `ruta`: vacío si no tiene bloque exacto."""
+        if ruta not in exactas:
+            return ""
+        cabeceras = exactas[ruta]
+        propias = {n.lower() for n, _ in cabeceras}
+        heredadas = [(n, v) for n, v in generales if n.lower() not in propias]
+        return (
+            f"            # {ruta}: nginx no hereda add_header si la location pone uno propio, así que se repiten las de /*.\n"
+            f"{add_headers(heredadas + cabeceras, ' ' * 12)}"
+        )
+
     locations = ""
     for ruta, cabeceras in bloques:
+        if exacta(ruta):
+            continue
         loc = location(ruta)
         if loc is None:
             continue
@@ -127,6 +155,7 @@ def generar(bloques):
     contenido = "".join(
         f"        location = {ruta} {{\n"
         f"            root {CONTENIDO};\n"
+        f"{propias_de(ruta)}"
         f"        }}\n"
         for ruta in RUTAS_CONTENIDO
     )
@@ -180,12 +209,12 @@ http {{
             try_files $uri $uri/ =404;
         }}
 
-        # Contenido (D38): lo deja el despliegue en {CONTENIDO}. Sin add_header propio, así que
+        # Contenido (D38): lo deja el despliegue en {CONTENIDO}. Sin bloque exacto en web/cabeceras,
         # heredan las cabeceras de /* del nivel server. Sin contenido montado, GET / da 404.
         location = / {{
             root {CONTENIDO};
             try_files /index.html =404;
-        }}
+{propias_de('/')}        }}
 {contenido}{locations}    }}
 }}
 """

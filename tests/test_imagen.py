@@ -48,6 +48,21 @@ def cabeceras_generales():
     return generales
 
 
+def bloques_cabeceras(texto=None):
+    """Los bloques de web/cabeceras, como [(ruta, [(nombre, valor), …]), …] en su orden."""
+    texto = CABECERAS.read_text(encoding="utf-8") if texto is None else texto
+    bloques = []
+    for linea in texto.splitlines():
+        if not linea.strip() or linea.lstrip().startswith("#"):
+            continue
+        if not linea[0].isspace():
+            bloques.append((linea.strip(), []))
+            continue
+        nombre, _, valor = linea.strip().partition(":")
+        bloques[-1][1].append((nombre.strip(), valor.strip()))
+    return bloques
+
+
 def bloque(conf, cabecera):
     """El cuerpo de la location que empieza por `cabecera` (`location = / {`)."""
     m = re.search(re.escape(cabecera) + r"\n(.*?)\n        \}", conf, re.S)
@@ -92,17 +107,37 @@ def test_nginx_sirve_el_contenido_desde_srv_contenido():
     # Las cabeceras de /* van al nivel server, con always.
     for nombre, valor in cabeceras_generales():
         assert re.search(rf"^        add_header {re.escape(nombre)} \".*\" always;$", servidor, re.M), nombre
-    for ruta in RUTAS_CONTENIDO:
+    for ruta in ("/", "/index.html", "/privacidad.html"):
         cuerpo = bloque(conf, f"location = {ruta} {{")
         assert "root /srv/contenido;" in cuerpo, ruta
-        # Sin add_header propio: nginx hereda las de server, las mismas que el resto de la página.
-        assert "add_header" not in cuerpo, ruta
+        # El HTML lleva no-transform (D41) y, como pone un add_header propio, repite las de /*.
+        assert 'add_header Cache-Control "no-transform" always;' in cuerpo, ruta
+        for nombre, _ in cabeceras_generales():
+            assert re.search(rf"^ +add_header {re.escape(nombre)} \".*\" always;$", cuerpo, re.M), (ruta, nombre)
+    tarjeta = bloque(conf, "location = /tarjeta.png {")
+    assert "root /srv/contenido;" in tarjeta
+    # Sin add_header propio: nginx hereda las de server, las mismas que el resto de la página.
+    assert "add_header" not in tarjeta
     assert "try_files /index.html =404;" in bloque(conf, "location = / {")
     # Lo demás, desde /srv/pagina.
     resto = bloque(conf, "location / {")
     assert "root" not in resto and "try_files $uri $uri/ =404;" in resto
     assert conf.count("root /srv/contenido;") == len(RUTAS_CONTENIDO)
-    assert "/srv/contenido" not in bloque(conf, "location /fuentes/ {")
+    fuentes = bloque(conf, "location /fuentes/ {")
+    assert "/srv/contenido" not in fuentes
+    assert "no-transform" not in fuentes
+
+
+def test_nginx_para_con_una_ruta_exacta_sin_location(tmp_path):
+    generales = "".join(f"  {n}: {v}\n" for n, v in cabeceras_generales())
+    fichero = tmp_path / "cabeceras"
+    fichero.write_text(f"/*\n{generales}\n/estilo.css\n  Cache-Control: no-transform\n", encoding="utf-8")
+    r = subprocess.run(
+        [sys.executable, "-I", "-B", str(IMAGEN / "nginx.py"), "--cabeceras", str(fichero)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode != 0
+    assert "ruta exacta sin location propia" in r.stderr
 
 
 # --- comprueba.py --contenido -----------------------------------------------------------------
@@ -110,9 +145,24 @@ def test_nginx_sirve_el_contenido_desde_srv_contenido():
 FUENTE = "/fuentes/prueba.woff2"
 
 
-def servidor(rutas):
-    """Un http.server local que sirve `rutas` (ruta → bytes) con las cabeceras de web/cabeceras."""
-    generales = cabeceras_generales()
+def cabeceras_de(bloques, ruta):
+    """Las cabeceras de web/cabeceras que tocan en `ruta`: /*, los prefijos y su bloque exacto."""
+    prefijos, exactas = [], []
+    for r, cab in bloques:
+        if "*" not in r:
+            if r == ruta:
+                exactas += cab
+        elif ruta.startswith(r[:-1]):
+            prefijos += cab
+    return prefijos + exactas
+
+
+def servidor(rutas, quitar=()):
+    """Un http.server local que sirve `rutas` (ruta → bytes) con las cabeceras de web/cabeceras.
+
+    No manda las parejas (ruta, cabecera en minúsculas) de `quitar`.
+    """
+    bloques = bloques_cabeceras()
 
     class Manejador(http.server.BaseHTTPRequestHandler):
         def version_string(self):
@@ -125,10 +175,9 @@ def servidor(rutas):
             cuerpo = rutas.get(self.path)
             self.send_response(200 if cuerpo is not None else 404)
             nonce = secrets.token_hex(16)
-            for nombre, valor in generales:
-                self.send_header(nombre, valor.replace("{NONCE}", nonce))
-            if self.path.startswith("/fuentes/"):
-                self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+            for nombre, valor in cabeceras_de(bloques, self.path):
+                if (self.path, nombre.lower()) not in quitar:
+                    self.send_header(nombre, valor.replace("{NONCE}", nonce))
             cuerpo = cuerpo if cuerpo is not None else b"no"
             self.send_header("Content-Length", str(len(cuerpo)))
             self.end_headers()
@@ -209,3 +258,13 @@ def test_comprueba_sin_contenido_no_mira_los_cuerpos(contenido):
         s.shutdown()
     assert r.returncode == 0, r.stderr
     assert "byte a byte" not in r.stdout
+
+
+def test_comprueba_rechaza_el_html_sin_no_transform(contenido):
+    s = servidor(servido(contenido), quitar={("/privacidad.html", "cache-control")})
+    try:
+        r = comprueba(s, "--contenido", str(contenido))
+    finally:
+        s.shutdown()
+    assert r.returncode == 1
+    assert "FALLA /privacidad.html: cache-control es None" in r.stderr

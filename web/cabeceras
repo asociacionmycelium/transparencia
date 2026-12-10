@@ -4,6 +4,8 @@
 # de CABECERAS. {NONCE} es una marca: el servidor pone en su lugar un valor
 # aleatorio distinto en cada respuesta (en nginx, $request_id). Ver web/README.md,
 # «Cabeceras».
+# Una ruta sin * es exacta: solo vale para las que la imagen sirve con su location =
+# (/, /index.html, /privacidad.html). El HTML va con no-transform para que Cloudflare no lo cambie (D41).
 /*
   Content-Security-Policy: default-src 'self'; script-src 'nonce-{NONCE}' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
   Strict-Transport-Security: max-age=31536000
@@ -12,3 +14,12 @@
 
 /fuentes/*
   Cache-Control: public, max-age=31536000, immutable
+
+/
+  Cache-Control: no-transform
+
+/index.html
+  Cache-Control: no-transform
+
+/privacidad.html
+  Cache-Control: no-transform
