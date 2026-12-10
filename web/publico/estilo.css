@@ -201,6 +201,12 @@ h1 {
   pointer-events: none;
   view-timeline: --red block;
 }
+/* La red, las setas y la sonda son decoración: nunca sirven de ancla al
+   desplazamiento. Al abrir el enlace a un asunto (#p-NNN), Firefox salta antes
+   de que lleguen las fuentes, y al llegar el texto de arriba ocupa menos. Si se
+   ancla al contenido, lo compensa y la fila sigue a la vista; si se ancla a la
+   red, que cubre toda la página, la fila se le escapa por arriba (#63). */
+.red, .setas, .sonda { overflow-anchor: none; }
 .red svg { display: block; width: 100%; height: auto; }
 .red path {
   fill: none;
