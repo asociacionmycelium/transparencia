@@ -151,7 +151,7 @@ Lo que sale de `documentos` (D38) no pasa por `main` ni por una release: lo publ
 
 El código de la versión (`genera.py` y sus tests) corre antes de entrar en GHCR y sin la llave del GitOps. Nada de lo que imprime el workflow dice el repositorio GitOps. No comparte grupo de concurrencia con `release-qa` ni `release-prod`; si el push choca con otro commit, se trae, se rebasa y se reintenta una vez antes de fallar.
 
-Un cambio firmado en `documentos` llega así a QA y a prod en media hora, con la plantilla de la versión de cada entorno. Los tests y el modo local (`python3 -B web/contenido.py genera`) están en «Generarla y verla».
+Un cambio firmado en `documentos` llega así a QA y a prod en media hora, con la plantilla de la versión de cada entorno. El modo local (`python3 -B web/contenido.py genera`) está en «Generarla y verla», y los tests, en «Tests».
 
 Esto aplica desde la `v0.4.0`. Las versiones anteriores llevan las páginas dentro de la imagen de código, y `contenido` no publica nada para ellas.
 
@@ -197,14 +197,15 @@ python3 web/imagen/comprueba.py http://127.0.0.1:8080 --contenido web/contenido
 
 Se lanza a mano `release-qa` desde Actions, sobre `main`, con la versión (`vX.Y.Z`). No reconstruye nada:
 
-1. Busca la imagen `sha-<7>` del commit, que tiene que traer amd64 y arm64, y le pone la etiqueta `vX.Y.Z` en el **mismo digest**.
-2. Genera el contenido con esa versión y `documentos` en su último commit, y lo prueba con la imagen de ese commit, antes de entrar en GHCR.
-3. Crea una prerelease `vX.Y.Z` en ese commit.
-4. Publica el contenido y escribe en el overlay de QA los dos digests, el de código y el de contenido (`newTag` y `digest`: la imagen queda como `…:vX.Y.Z@sha256:…`, y manda el digest), en el mismo commit del GitOps. El despliegue lo recoge solo.
+1. Genera el contenido con esa versión y `documentos` en su último commit, y lo prueba con la imagen `sha-<7>` del commit. Las dos cosas se hacen antes de entrar en GHCR, sin ninguna sesión abierta.
+2. Entra en GHCR, comprueba que la imagen `sha-<7>` del commit trae amd64 y arm64, y le pone la etiqueta `vX.Y.Z` en el **mismo digest**.
+3. Publica el contenido y sale de GHCR.
+4. Crea una prerelease `vX.Y.Z` en ese commit.
+5. Escribe en el overlay de QA los dos digests, el de código y el de contenido (`newTag` y `digest`: la imagen queda como `…:vX.Y.Z@sha256:…`, y manda el digest), en el mismo commit del GitOps. El despliegue lo recoge solo.
 
 Se puede relanzar con la misma versión si falla a mitad: solo se para si esa versión ya apunta a otra imagen u otro commit.
 
-Los manifiestos están, de forma temporal, en un repositorio GitOps de fuera de la organización (D32). El workflow lo saca de dos **secretos**: `GITOPS_REPO`, el nombre, y `GITOPS_SSH_KEY`, una llave de despliegue con escritura solo en ese repositorio. Los logs de este repositorio son públicos y solo los secretos salen enmascarados, así que ni el nombre ni el remoto se imprimen. El paso 4 solo se hace si la variable `ENABLE_BUMP` vale `true`.
+Los manifiestos están, de forma temporal, en un repositorio GitOps de fuera de la organización (D32). El workflow lo saca de dos **secretos**: `GITOPS_REPO`, el nombre, y `GITOPS_SSH_KEY`, una llave de despliegue con escritura solo en ese repositorio. Los logs de este repositorio son públicos y solo los secretos salen enmascarados, así que ni el nombre ni el remoto se imprimen. El paso 5 solo se hace si la variable `ENABLE_BUMP` vale `true`.
 
 **Rotar la llave:** se genera otra (`ssh-keygen -t ed25519 -C transparencia-gitops`), se da de alta como llave de despliegue con escritura en el repositorio GitOps y se borra allí la vieja, se reescribe el secreto (`gh secret set GITOPS_SSH_KEY < <privada>`) y se borra la privada del disco. Cuando la asociación tenga su propio repositorio GitOps, se cambia `GITOPS_REPO`, se mueven los manifiestos y se rota la llave.
 
