@@ -64,7 +64,7 @@ Qué enseña hoy la página de [`web/`](../web/README.md). Decidido con la Presi
 | Sección | Qué hay de verdad | Fuente | Hueco | Lo ve o decide la Junta (P-012) |
 |---|---|---|---|---|
 | Superficie | Titular y tres tramos del manifiesto | `documentos/manifiesto.md` | — | Dar cuenta |
-| Estado del registro | Constituida el 9/11/2026; inscripción en trámite | `ESTADO` en `web/genera.py`, lo único escrito a mano | — | — |
+| Estado del registro | Constituida el 9/11/2026; inscripción en trámite | `ESTADO` en `web/genera.py`, escrito a mano, como `LLEGA_CUANDO` (#53) | — | — |
 | A la vista de todos | Texto del manifiesto y últimos cambios de `documentos`: fecha, qué cambió, firma verificada. Sin autor | `manifiesto.md`, `git log` | — | Dar cuenta |
 | Cuentas | Nada: no hay cuenta bancaria. La sección lo dice | ERP (D25) | #2 | — |
 | Decisiones: acuerdos | Nada: la Junta no ha publicado acuerdos | `votaciones` (D37) | #4 | Qué se publica de cada reunión (P-006) |
