@@ -77,7 +77,7 @@ for r in transparencia documentos; do
 done
 ```
 
-- Los dos terminan **limpios, en `main` y sin `[ahead N]`**. Se trabaja directamente sobre `main`: commits pequeños y firmados, con mensajes en español y la atribución de la sesión.
+- Los dos terminan **limpios, en `main` y sin `[ahead N]`**. Se trabaja directamente sobre `main`: commits pequeños y firmados, con mensajes en español y, como atribución, solo `Co-Authored-By` (nunca la línea `Claude-Session:`, D47).
 - El CI `guardia` del último commit está en `success` en los dos. Si está en marcha, espera con `gh run watch <id> --exit-status`.
 - Si hay PRs de Dependabot abiertas (`gh pr list -R asociacionmycelium/<repo>`), díselo a la persona: actualizan acciones fijadas por SHA y se pueden mezclar desde la web, porque GitHub firma esos commits.
 
