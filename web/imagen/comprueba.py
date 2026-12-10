@@ -19,8 +19,9 @@ sirve justo el contenido generado.
 
     python3 web/imagen/comprueba.py http://127.0.0.1:8080 --contenido web/contenido
 
-No vale tal cual contra prod: allí Cloudflare añade sus cookies (__cf_bm, cf_clearance) y su
-script. Las comprobaciones de prod están en web/README.md, «Imagen».
+No vale tal cual contra prod ni contra la dirección pública de QA: allí responde Cloudflare, que
+puede poner sus cookies (__cf_bm, cf_clearance). Lo que llega por Cloudflare lo miran los casos
+del borde de validar-qa (web/README.md, «Imagen»).
 
 Sale con 0 si todo está bien; si no, dice qué falla y sale con 1. Solo biblioteca estándar.
 """
@@ -92,8 +93,14 @@ def esperadas(bloques, ruta):
     generales = dict((n.lower(), v) for n, v in next(c for r, c in bloques if r == "/*"))
     cab = dict(generales)
     for r, c in bloques:
+        if nginx.exacta(r):
+            continue
         loc = nginx.location(r)
         if loc and ruta.startswith(loc):
+            cab.update((n.lower(), v) for n, v in c)
+    # Una ruta sin * vale solo para esa dirección, y va después de los prefijos.
+    for r, c in bloques:
+        if nginx.exacta(r) and r == ruta:
             cab.update((n.lower(), v) for n, v in c)
     return cab
 

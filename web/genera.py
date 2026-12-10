@@ -81,8 +81,9 @@ PRECARGA = ("atkinson-hyperlegible-next-latin-wght-normal.woff2", "recursive-cas
 
 # Las cabeceras HTTP de la página (#12). web/cabeceras tiene que llevar exactamente
 # estas; el servidor (#15) las toma de allí y cambia la marca {NONCE} por un valor
-# aleatorio en cada respuesta. El nonce es para el script que inyecta Cloudflare: la
-# página no lleva ninguno.
+# aleatorio en cada respuesta. El HTML va con no-transform para que Cloudflare no
+# inserte su script de detección de bots (D41); el nonce se queda por si vuelve a
+# insertar algo. La página no lleva ningún script.
 CABECERAS = {
     "/*": {
         "Content-Security-Policy": (
@@ -95,6 +96,9 @@ CABECERAS = {
     "/fuentes/*": {
         "Cache-Control": "public, max-age=31536000, immutable",
     },
+    "/": {"Cache-Control": "no-transform"},
+    "/index.html": {"Cache-Control": "no-transform"},
+    "/privacidad.html": {"Cache-Control": "no-transform"},
 }
 
 # Estado del registro. Con LLEGA_CUANDO, es lo único que se escribe a mano: cambia cuando el
