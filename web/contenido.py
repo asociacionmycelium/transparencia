@@ -216,11 +216,12 @@ def cmd_escribe(a):
 # ---------- Puerta de firmas ----------
 
 def puerta(docs, firmantes, html):
-    """Los (commit, estado) de documentos que la página enseña o usa y no dan «G» contra firmantes."""
+    """Los (commit, estado) de documentos que la página enseña o usa y no dan «G» contra firmantes.
+    Con --full-history: también los commits de una rama que entró con un merge, aunque su cambio no sobreviviera, y el propio merge si cambia alguna fuente respecto a un padre."""
     config = (f"gpg.ssh.allowedSignersFile={firmantes}", "log.showSignature=false")
     formato = "--format=%H%x1f%G?"
     estados = {}
-    salida = git(docs, "log", formato, "--", *FUENTES, config=config, que="documentos")
+    salida = git(docs, "log", "--full-history", formato, "--", *FUENTES, config=config, que="documentos")
     tabla = list(dict.fromkeys(ENLACE_CAMBIO.findall(html)))
     if not tabla:
         para("la página generada no enlaza ningún cambio de documentos: la puerta de firmas no tiene qué mirar")

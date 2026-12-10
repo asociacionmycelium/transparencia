@@ -143,7 +143,7 @@ Lo que sale de `documentos` (D38) no pasa por `main` ni por una release: lo publ
 
 1. Lee del repositorio GitOps la versión de código que corre allí.
 2. Genera la página con la plantilla y el `genera.py` de esa etiqueta, nunca con los de `main`, y con `documentos` en su último commit.
-3. Pasa la puerta de firmas: todos los commits de `documentos` que tocan lo que lee la página, y los que enseña la tabla de cambios, tienen que estar firmados por una clave de `firmantes` (los de esa etiqueta). Si alguno no lo está, se para, dice cuáles (los 7 primeros caracteres) y no publica nada.
+3. Pasa la puerta de firmas: todos los commits de `documentos` que tocan lo que lee la página, también los de una rama que entró con un merge y el propio merge, y los que enseña la tabla de cambios, tienen que estar firmados por una clave de `firmantes` (los de esa etiqueta). Si alguno no lo está, se para, dice cuáles (los 7 primeros caracteres) y no publica nada.
 4. Si el overlay ya declara ese contenido, acaba sin hacer nada.
 5. Lo prueba como `imagen`: nginx de esa versión en solo lectura y uid 101, con el contenido montado como en el clúster, `comprueba.py` y los tests de la versión.
 6. Entra en GHCR, publica `transparencia-contenido:<versión>-doc<7 del commit de documentos>` sin atestaciones (D34) y sale. Las etiquetas OCI dicen la versión de código y el commit de `documentos`. Una etiqueta ya publicada no se mueve.
