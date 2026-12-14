@@ -165,10 +165,10 @@ def test_llega_cuando_bajo_el_titulo_de_cada_seccion_sin_datos(documentos, conte
         assert genera.LLEGA_CUANDO[id_][0] in cuerpo, id_
     for id_ in ("a-la-vista", "invitacion"):
         assert "Llega cuando:" not in cuerpos[id_], id_
-    assert (contenido / "index.html").read_text(encoding="utf-8").count("Llega cuando:") == 4
+    assert (contenido / "index.html").read_text(encoding="utf-8").count("Llega cuando:") == 5
     assert "Llega cuando" not in (contenido / "privacidad.html").read_text(encoding="utf-8")
     genera.main()
-    assert (contenido / "index.html").read_text(encoding="utf-8").count("Llega cuando:") == 4
+    assert (contenido / "index.html").read_text(encoding="utf-8").count("Llega cuando:") == 5
 
 
 def test_llega_cuando_desaparece_cuando_la_seccion_tiene_datos(documentos, publico, contenido):
