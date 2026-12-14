@@ -40,6 +40,7 @@ Antes de consolidar, porque estos ficheros también son trabajo de la sesión:
   - *Al cerrar una hija*, si era la última abierta, lee el «Se cierra cuando» de su épica. Si se cumple, ciérrala con un comentario de qué se consiguió. Si no, el último comentario de la épica acaba con la frase fija de lo que espera. Una épica **no** se cierra solo porque no le queden hijas. Si la hija cerrada era la de más prioridad, ajusta la de la épica a la de la hija más alta que quede.
 
   **Lo que lleva el flujo automático** (D30): una issue con alguna etiqueta `flow:*`, incluidas las épicas de release del flujo, no se cierra, no se comenta, no se reetiqueta y no se le mueven hijas a mano. Si hace falta, díselo antes a la persona: sacarla del flujo es decisión suya.
+- **Hitos de los proyectos** (D48, `docs/proyectos/`): si hoy se cerró una épica que cita un hito del sistema contable (`(transparencia#N)` al final de su nombre), el hito tiene que estar alcanzado, y al revés. Compruébalo con el MCP de Odoo (`project.milestone`, solo lectura). Si no cuadra, díselo a la persona: el hito lo marca quien cierra la épica, y el flujo no tiene acceso al sistema contable.
 - **Lo privado** (preferencias personales, datos que no se publican) → `CLAUDE.local.md`, que git ignora. Nunca a un fichero versionado.
 
 ## 2. Todo lo legal está cotejado
