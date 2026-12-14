@@ -7,12 +7,13 @@ guion a partir de las fuentes reales, nunca a mano:
   manifiesto, a-la-vista, invitacion   documentos/manifiesto.md
   cambios                              git log de documentos (sin autor)
   asuntos                              documentos/junta/pendientes.md
+  proyectos                            documentos/datos/proyectos.json y la foto de --github (D48, #86)
   red, setas (y el final de publico/estilo.css)   la red de filamentos (sin lotes todavía)
   tarjeta (y tarjeta.png)               publico/estilo.css, las setas, la red y marca.json
   recursos (en las dos páginas)         publico/estilo.css y publico/fuentes/: la huella de cada uno en su dirección (#71)
   privacidad (en privacidad.html)       documentos/privacidad.md (#26)
   pie (en las dos páginas)              PIE, aquí
-  llega (en cada sección sin datos)     LLEGA_CUANDO, aquí (#53)
+  llega (en cada sección sin datos (al final en Proyectos, junto a su hueco))     LLEGA_CUANDO, aquí (#53)
 
 Código y contenido van por separado (D38, #54). El contenido (index.html y
 privacidad.html rellenos, y tarjeta.png) va a web/contenido/, que no se versiona,
@@ -56,6 +57,7 @@ import re
 import struct
 import subprocess
 import sys
+import urllib.parse
 import zlib
 from html import escape
 from html.parser import HTMLParser
@@ -117,7 +119,10 @@ LLEGA_CUANDO = {
     "decisiones": ("la plataforma votaciones entregue los acuerdos", ["D37", "votaciones#7"]),
     "propuestas": ("se decida dónde se hace la votación ciudadana", ["D37", "#5"]),
     "datos": ("haya cuentas que descargar", ["#2", "#3"]),
+    "proyectos": ("el coste y las horas de cada proyecto, cuando haya cuenta bancaria y la Junta acuerde cómo se apuntan las horas", ["D48", "#84"]),
 }
+# Las secciones cuya línea «Llega cuando» va al final, justo antes de su hueco, y no bajo el <h2> (#86).
+LLEGA_AL_FINAL = {"proyectos"}
 
 N_CAMBIOS = 8
 MESES = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
@@ -1030,8 +1035,10 @@ def referencia(ref):
 
 
 def con_llega_cuando(html):
-    """La página con la línea «Llega cuando» bajo el <h2> de cada sección sin datos (#53).
+    """La página con la línea «Llega cuando» en cada sección sin datos (#53).
 
+    La línea va bajo el <h2> de la sección o, en las secciones de LLEGA_AL_FINAL, al
+    final, justo antes de la línea de su último hueco (#86).
     Sin datos quiere decir que la sección lleva su hueco oculto (class="hueco" hidden):
     cuando lo pierda, la línea deja de salir. Las líneas de una pasada anterior se
     quitan antes, así que con las mismas fuentes sale lo mismo.
@@ -1049,12 +1056,18 @@ def con_llega_cuando(html):
             continue
         if id_ not in LLEGA_CUANDO:
             para(f"la sección «{id_}» no tiene datos y no dice cuándo llegan: falta en LLEGA_CUANDO")
-        titulo = re.match(r"\s*<h2>.*?</h2>", cuerpo)
-        if not titulo:
-            para(f"la sección «{id_}» no empieza por su título <h2>: no sé dónde poner «Llega cuando»")
+        if id_ in LLEGA_AL_FINAL:
+            huecos = list(re.finditer(r'\n[ \t]*<div class="hueco"\s+hidden', cuerpo))
+            if not huecos:
+                para(f"la sección «{id_}» no tiene la línea de su hueco: no sé dónde poner «Llega cuando»")
+            corte = m.start(2) + huecos[-1].start()
+        else:
+            titulo = re.match(r"\s*<h2>.*?</h2>", cuerpo)
+            if not titulo:
+                para(f"la sección «{id_}» no empieza por su título <h2>: no sé dónde poner «Llega cuando»")
+            corte = m.start(2) + titulo.end()
         texto, refs = LLEGA_CUANDO[id_]
         enlaces = ", ".join(referencia(r) for r in refs)
-        corte = m.start(2) + titulo.end()
         partes.append(html[desde:corte])
         partes.append(f'\n      <!--G:llega--><p class="menor llega"><strong>Llega cuando:</strong> '
                       f"{escape(texto)} ({enlaces}).</p><!--/G:llega-->")
@@ -1275,6 +1288,90 @@ def ficha_y_foto(ruta_foto):
     return ficha, foto
 
 
+CAMINO_CRECE = "M2 4 C 30 1, 60 7, 118 4"
+TEXTO_ESTADO = {v: k for k, v in proyectos.ESTADOS.items()}   # en-marcha → «En marcha»
+
+
+def _repo_proyecto(url, foto):
+    """La línea de un repositorio: su enlace y, si es de GitHub y hay foto, su última versión."""
+    visible = url.removeprefix("https://").rstrip("/")
+    cola = ""
+    repo = proyectos.repo_github(url)
+    if repo and foto is not None:
+        v = foto["versiones"].get(repo)
+        if v:
+            etiqueta = v["etiqueta"]
+            enlace = f"https://github.com/{repo}/releases/tag/{urllib.parse.quote(etiqueta)}"
+            cola = (f'. Última versión: <a href="{escape(enlace)}">{escape(etiqueta, quote=False)}</a>, '
+                    f"del {fecha_larga(v['fecha'])}.")
+        else:
+            cola = ". Todavía sin versiones publicadas."
+    return f'<p class="menor"><a href="{escape(url)}">{escape(visible, quote=False)}</a>{cola}</p>'
+
+
+def _avance_hito(h, foto):
+    """El avance de un hito: la fecha si se alcanzó, o lo hecho de su épica si sigue abierto."""
+    if h["alcanzado"]:
+        fecha, origen = proyectos.fecha_alcanzado(h, foto)
+        dice = "Hecho el" if origen == "github" else "Marcado como hecho el"
+        return f'<span class="avance">{dice} {fecha_larga(fecha)}</span>'
+    if foto is None:
+        return ""
+    e = foto["epicas"][h["referencia"]]
+    hechas, total = e["hechas"], e["total"]
+    if total == 0:
+        return '<span class="avance">Sin empezar</span>'
+    hecho = (f'<path class="hecho" d="{CAMINO_CRECE}" pathLength="{total}" stroke-dasharray="{hechas} {total}"/>'
+             if hechas > 0 else "")
+    texto = f"{hechas} de 1 parte hecha" if total == 1 else f"{hechas} de {total} partes hechas"
+    return (f'<span class="avance"><svg class="crece" viewBox="0 0 120 8" aria-hidden="true" focusable="false">'
+            f'<path class="falta" d="{CAMINO_CRECE}"/>{hecho}</svg>{texto}</span>')
+
+
+def bloque_proyectos(ficha, foto):
+    """El bloque G:proyectos: una ficha por proyecto con sus repositorios y sus hitos, y junto a cada hito lo que dice la foto de GitHub de su épica (D48, #86)."""
+    s6, s8, s10 = " " * 6, " " * 8, " " * 10
+    if ficha is None:
+        lineas = [f'{s6}<p class="menor">Todavía no hay fichas publicadas. Saldrán aquí cuando se firme la primera '
+                  f'en el <a href="{GITHUB_DOCUMENTOS}">repositorio documentos</a>.</p>']
+        return "\n" + "\n".join(lineas) + "\n      "
+    lineas = []
+    if foto is None:
+        lineas.append(f'{s6}<p class="menor">Esta vez no ha llegado lo publicado en GitHub: los hitos salen sin su avance.</p>')
+    if not ficha["proyectos"]:
+        lineas.append(f'{s6}<p class="menor">Todavía no hay proyectos públicos.</p>')
+    for p in ficha["proyectos"]:
+        lineas.append(f'{s6}<article class="proyecto" id="proyecto-{escape(p["id"])}">')
+        lineas.append(f'{s8}<h3>{escape(p["nombre"], quote=False)} <span class="fase {escape(p["estado"])}">'
+                      f'{escape(TEXTO_ESTADO[p["estado"]], quote=False)}</span></h3>')
+        for parrafo in re.split(r"\n\s*\n", p["descripcion"].strip()):
+            renglones = [escape(r.strip(), quote=False) for r in parrafo.splitlines() if r.strip()]
+            if renglones:
+                lineas.append(f'{s8}<p>{"<br>".join(renglones)}</p>')
+        for url in p["repositorios"]:
+            lineas.append(s8 + _repo_proyecto(url, foto))
+        propios = [g for g in map(proyectos.repo_github, p["repositorios"]) if g]
+        propietario = propios[0].split("/")[0] if propios else None
+        if not p["hitos"]:
+            lineas.append(f'{s8}<p class="sin-hitos">Sin hitos todavía: el primero llegará con su primera épica.</p>')
+            lineas.append(f"{s6}</article>")
+            continue
+        lineas.append(f'{s8}<ol class="hitos">')
+        for h in p["hitos"]:
+            ref = h["referencia"]
+            repo_completo, numero = ref.split("#")
+            dueno, repo = repo_completo.split("/")
+            corta = f"{repo}#{numero}" if dueno == propietario else ref
+            enlace = f"https://github.com/{dueno}/{repo}/issues/{numero}"
+            clase = "alcanzado" if h["alcanzado"] else "abierto"
+            lineas.append(f'{s10}<li class="{clase}"><span class="nombre">{escape(h["nombre"], quote=False)}</span> '
+                          f'<a class="ref" href="{escape(enlace)}">{escape(corta, quote=False)}</a>'
+                          f"{_avance_hito(h, foto)}</li>")
+        lineas.append(f"{s8}</ol>")
+        lineas.append(f"{s6}</article>")
+    return "\n" + "\n".join(lineas) + "\n      "
+
+
 # ---------- Montaje ----------
 
 MARCA_G = re.compile(r"(<!--G:([\w-]+)-->)(.*?)(<!--/G:\2-->)", re.S)
@@ -1321,6 +1418,7 @@ def main(argv=()):
         **bloques_manifiesto(),
         "cambios": cambios(),
         "asuntos": asuntos(),
+        "proyectos": bloque_proyectos(ficha, foto),
         "setas": setas(),
         "red": red_vacia,
         "tarjeta": bloque_tarjeta(titular, version_tarjeta(crudo)),
