@@ -1,0 +1,95 @@
+{
+  "project.project": [
+    {
+      "id": 1,
+      "active": true,
+      "etiquetas": ["publico"],
+      "name": "Agenda compartida",
+      "description": "<p>Un calendario &amp; algo<br>más   texto</p><p>Repositorio: <a href=\"https://github.com/ejemplo/agenda\">https://github.com/ejemplo/agenda</a></p><ul><li>uno</li><li>dos</li></ul>",
+      "stage_id": [3, "En marcha"],
+      "milestone_ids": [11, 12],
+      "user_id": [9041, "Responsable Inventada"],
+      "task_ids": [9501, 9502],
+      "message_follower_ids": [9601],
+      "timesheet_ids": [9701],
+      "partner_id": [9081, "Entidad Inventada de Ejemplo"]
+    },
+    {
+      "id": 2,
+      "active": true,
+      "etiquetas": ["publico", "huerto"],
+      "name": "Biblioteca de semillas",
+      "description": false,
+      "stage_id": [4, "En pausa"],
+      "milestone_ids": [],
+      "user_id": false,
+      "task_ids": [9503],
+      "message_follower_ids": [9602, 9603],
+      "timesheet_ids": [],
+      "partner_id": false
+    },
+    {
+      "id": 3,
+      "active": true,
+      "etiquetas": ["interno"],
+      "name": "Contabilidad interna",
+      "description": "<p>Cuentas del trimestre</p>",
+      "stage_id": [3, "En marcha"],
+      "milestone_ids": [31],
+      "user_id": [9042, "Tesorería Inventada"],
+      "task_ids": [9504],
+      "message_follower_ids": [9604],
+      "timesheet_ids": [9702],
+      "partner_id": false
+    },
+    {
+      "id": 4,
+      "active": false,
+      "etiquetas": ["publico"],
+      "name": "Huerto archivado",
+      "description": "<p>Ya no se lleva</p>",
+      "stage_id": [5, "Terminado"],
+      "milestone_ids": [],
+      "user_id": false,
+      "task_ids": [],
+      "message_follower_ids": [],
+      "timesheet_ids": [],
+      "partner_id": false
+    }
+  ],
+  "project.milestone": [
+    {
+      "id": 11,
+      "name": "Avisos (ejemplo/agenda#12)",
+      "deadline": "2027-03-31",
+      "is_reached": false,
+      "reached_date": false,
+      "sequence": 20,
+      "project_id": [1, "Agenda compartida"],
+      "task_ids": [9505],
+      "create_uid": [9043, "Autoría Inventada"]
+    },
+    {
+      "id": 12,
+      "name": "Primera versión (agenda#3)",
+      "deadline": "2026-09-30",
+      "is_reached": true,
+      "reached_date": "2026-10-02",
+      "sequence": 10,
+      "project_id": [1, "Agenda compartida"],
+      "task_ids": [9506, 9507],
+      "create_uid": [9043, "Autoría Inventada"]
+    },
+    {
+      "id": 31,
+      "name": "Cierre del trimestre",
+      "deadline": "2026-12-31",
+      "is_reached": false,
+      "reached_date": false,
+      "sequence": 10,
+      "project_id": [3, "Contabilidad interna"],
+      "task_ids": [9508],
+      "create_uid": [9044, "Otra Autoría Inventada"]
+    }
+  ]
+}
