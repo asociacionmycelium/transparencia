@@ -51,8 +51,9 @@ Una clave no se borra nunca. Para dejar de reconocerla se añade a su línea `va
 | Fichero | Qué es |
 |---|---|
 | `genera.py` | Lee las fuentes y escribe la página (lo que hay entre `<!--G:…-->`) en `contenido/`, o en `--salida`. En `publico/` deja la plantilla con las marcas vacías |
-| `contenido.py` | La lógica del canal de contenido (D38): genera con la versión de un entorno, pasa la puerta de firmas y lee y escribe el overlay. Sin argumentos de versión, es el modo local de «qué cambiaría». Lo lanzan los workflows `contenido`, `release-qa` y `release-prod` (ver «Regeneración») |
-| `contenido/` | Lo que escribe `genera.py`: `index.html`, `privacidad.html` y `tarjeta.png`. No se versiona |
+| `contenido.py` | La lógica del canal de contenido (D38): genera con la versión de un entorno, pasa la puerta de firmas y lee y escribe el overlay. Sin argumentos de versión, es el modo local de «qué cambiaría». Lo lanzan los workflows `contenido`, `release-qa` y `release-prod` (ver «Regeneración»). También toma la foto de GitHub de la sección «Proyectos» (`contenido.py foto`, D48; ver «La foto de GitHub») |
+| `proyectos.py` | El contrato de la sección «Proyectos» (D48): la forma de la ficha y de la foto de GitHub, y su cruce. Es copia literal de la parte de lectura de `docs/proyectos/proyectos_ejemplo.py`, porque la página se regenera solo con `web/`; un test comprueba que no se separan |
+| `contenido/` | Lo que escribe `genera.py`: `index.html`, `privacidad.html` y `tarjeta.png`, y la foto de GitHub (`proyectos-github.json`) si se le pasa con `--github`. No se versiona |
 | `cabeceras` | Las cabeceras HTTP de la página, en formato `_headers`. El servidor de la imagen (#15) las toma de aquí. No se despliega |
 | `firmantes` | Las claves públicas con las que se firman los cambios de `documentos` (formato `allowed_signers` de ssh-keygen). Un cambio sale como «Verificada» solo si lo firma una de ellas, en cualquier máquina. No se despliega |
 | `publico/` | El código que se sirve, tal cual: plantillas, estilo, icono y fuentes. El contenido no está aquí |
@@ -104,6 +105,7 @@ Una clave no se borra nunca. Para dejar de reconocerla se añade a su línea `va
 - La página cumple la CSP de `cabeceras`: ni `style=`, ni `<style>`, ni `<script>` (tampoco con nonce), ni manejadores `on…=`, ni recursos de fuera, y en `estilo.css` ni `@import` ni `url()` de fuera. Si no, el generador se para. Por eso las variables de cada trazo de la red van en `estilo.css` y no en el atributo `style`.
 - `cabeceras` lleva exactamente las de `CABECERAS` en `genera.py`; si no, el generador se para. Para cambiar una cabecera se cambian las dos, y #15 la recoge del fichero.
 - `estilo.css` y cada fuente van con su huella en la dirección (`estilo.css?v=…`, `fuentes/….woff2?v=…`: los 12 primeros caracteres del SHA-256 del fichero), como la tarjeta. Tras una release, la página nueva pide el CSS y las fuentes de su versión, aunque la caché de Cloudflare o la del navegador guarden los de antes con la dirección vieja (#71). Las escribe `genera.py`: en `estilo.css`, en cada `url()` de `fuentes/`; en las dos páginas, en el bloque `<!--G:recursos-->` del `<head>`, con las fuentes de `PRECARGA` (con la misma dirección que en `estilo.css`) y el propio `estilo.css`. El generador se para si `estilo.css` pide una fuente que no está en `publico/fuentes/`, si la pide de otra forma que `url("fuentes/…")` o si se precarga una fuente que `estilo.css` no pide.
+- La ficha de proyectos (`documentos/datos/proyectos.json`) y la foto de GitHub (`--github`) tienen que cumplir el contrato de [`docs/proyectos/`](../docs/proyectos/README.md), y la foto tiene que cubrir la ficha justo; si no, el generador se para. Sin ficha o sin foto no se para: lo dice. Un hito que no cuadra con su épica se avisa por la salida de errores y no para (D48, #81).
 
 ## Tests
 
@@ -116,6 +118,8 @@ Sin `uv`, con un entorno virtual y las versiones fijadas con hash que usa el CI:
 Usan fuentes de ejemplo propias (`tests/fuentes/`), sin el repositorio `documentos`, y escriben sobre una copia de `publico/` en un directorio temporal: aquí no tocan nada. La página generada se lee de la copia del contenido, no de `publico/`. Si un test escribe en el `publico/` de aquí, la batería falla al terminar y dice qué ficheros han cambiado. Comprueban que cada seta tiene su brote y que la red para si falta uno, que ninguna rama empieza a crecer antes de que su madre llegue, que con la misma semilla la red sale igual y que con las mismas fuentes la página no cambia al regenerar.
 
 `tests/test_contenido.py` prueba `contenido.py` (la puerta de firmas con un `documentos` de prueba firmado con una clave temporal, `valid-before`, la etiqueta, «sin cambios», `lee` y `escribe`) y que `contenido.sh --solo-prueba` se niega con una sesión de GHCR abierta. `tests/test_imagen.py` prueba la configuración de nginx, que las dos imágenes comparten base y `comprueba.py --contenido`.
+
+`tests/test_foto.py` prueba `contenido.py foto` sin red, con respuestas de GitHub inventadas (`tests/github/respuestas.json`); la foto que sale es la de prueba, `tests/github/foto.json`. `tests/test_pagina_github.py` prueba `genera.py --github`: con la misma ficha y la misma foto, la página sale igual, y sin foto o sin ficha no se para.
 
 La batería lleva también `tests/test_registro.py`, que prueba el registro de cuentas y su verificador de referencia (`docs/registro/`, D43–D46). Y `tests/test_triaje.py`, que prueba el triaje de la skill `revisar-backlog` (D36) sin llamar a `gh` y sin usar `tests/fuentes/` ni `publico/`: si falla, el fallo está en `.claude/skills/revisar-backlog/scripts/triaje.py`, no en `web/`.
 
@@ -150,7 +154,7 @@ Lo que sale de `documentos` (D38) no pasa por `main` ni por una release: lo publ
 3. Pasa la puerta de firmas: todos los commits de `documentos` que tocan lo que lee la página, también los de una rama que entró con un merge y el propio merge, y los que enseña la tabla de cambios, tienen que estar firmados por una clave de `firmantes` (los de esa etiqueta). Si alguno no lo está, se para, dice cuáles (los 7 primeros caracteres) y no publica nada.
 4. Si el overlay ya declara ese contenido, acaba sin hacer nada.
 5. Lo prueba como `imagen`: nginx de esa versión en solo lectura y uid 101, con el contenido montado como en el clúster, `comprueba.py` y los tests de la versión.
-6. Entra en GHCR, publica `transparencia-contenido:<versión>-doc<7 del commit de documentos>` sin atestaciones (D34) y sale. Las etiquetas OCI dicen la versión de código y el commit de `documentos`. Una etiqueta ya publicada no se mueve.
+6. Entra en GHCR, publica `transparencia-contenido:<versión>-doc<7 del commit de documentos>` sin atestaciones (D34) y sale. Las etiquetas OCI dicen la versión de código y el commit de `documentos`. Una etiqueta ya publicada no se mueve. Si se generó con la foto de GitHub, la etiqueta lleva además `-gh<7 del SHA-256 de la foto>`: con la misma foto sale la misma etiqueta, y una foto nueva da una etiqueta nueva.
 7. Escribe el digest en el overlay del entorno. Si no encuentra la entrada de la imagen de contenido, falla en rojo: no sale en verde sin desplegar.
 
 El código de la versión (`genera.py` y sus tests) corre antes de entrar en GHCR y sin la llave del GitOps. Nada de lo que imprime el workflow dice el repositorio GitOps. No comparte grupo de concurrencia con `release-qa` ni `release-prod`; si el push choca con otro commit, se trae, se rebasa y se reintenta una vez antes de fallar.
@@ -158,6 +162,23 @@ El código de la versión (`genera.py` y sus tests) corre antes de entrar en GHC
 Un cambio firmado en `documentos` llega así a QA y a prod en media hora, con la plantilla de la versión de cada entorno. El modo local (`python3 -B web/contenido.py genera`) está en «Generarla y verla», y los tests, en «Tests».
 
 Esto aplica desde la `v0.4.0`. Las versiones anteriores llevan las páginas dentro de la imagen de código, y `contenido` no publica nada para ellas.
+
+### La foto de GitHub (D48, #81)
+
+La sección «Proyectos» enseña junto a cada hito lo hecho de su épica y, por repositorio, la última versión. El generador no se lo pide a GitHub: lee una foto, con el contrato de [`docs/proyectos/`](../docs/proyectos/README.md). Con la misma foto y la misma ficha, la página sale igual.
+
+```
+GITHUB_TOKEN=… python3 -B web/contenido.py foto --salida /tmp/proyectos-github.json
+python3 -B web/contenido.py genera --github /tmp/proyectos-github.json
+```
+
+- `contenido.py foto` lee la ficha (`datos/proyectos.json` de `documentos`, o la de `--ficha`). De cada referencia de hito pide a la API de GitHub el estado de su épica, el día en que se cerró y lo hecho de sus sub-issues; de cada repositorio de GitHub, su última versión. Las fechas, en hora de Madrid. Comprueba la foto con el contrato antes de escribirla. No lleva la hora en que se tomó ni personas (ni autores, ni asignados, ni comentarios, ni títulos): si nada cambia, sale el mismo fichero.
+- El token va en `GITHUB_TOKEN`, de solo lectura. Sin él, la orden usa la API sin autenticar. No se imprime nunca.
+- Sin ficha, no escribe nada y sale con 0. Si GitHub responde algo que no es 200 ni 404, sin excluir un 403 o un 429, se para y no reintenta. La página sale entonces sin el avance de GitHub.
+- `genera.py --github <foto>` comprueba la foto contra la ficha y la guarda en la salida como `proyectos-github.json`. Sin `--github`, con un `--github` que no existe o sin ficha, no se para y lo dice. Se para si la foto no cumple el contrato o no cubre la ficha justo.
+- `contenido.py genera --github <foto>` se la pasa al `genera.py` de la versión si la versión la entiende (trae `web/proyectos.py`) y `documentos` tiene la ficha. Entonces la etiqueta del contenido es `<versión>-doc<7>-gh<7>`, y `proyectos-github.json` va en la imagen de contenido para poder regenerar la misma página. nginx no lo sirve. `contenido.sh --publica` comprueba que la etiqueta y la foto cuadran.
+
+Los workflows aún no la toman: los cablea #88.
 
 ## Pendiente de P-012
 
@@ -172,7 +193,7 @@ La página de privacidad (#26) ya está: la meta `robots` se queda hasta que la 
 ## Imagen
 La página se sirve desde una imagen propia, `ghcr.io/asociacionmycelium/transparencia-web` (D32, #15): nginx sin privilegios con las cabeceras, `estilo.css`, `favicon.svg` y `fuentes/`. Sirve `/`, `/index.html`, `/privacidad.html` y `/tarjeta.png` desde `/srv/contenido`, que monta el despliegue de solo lectura. Ni las páginas, ni `genera.py`, ni `firmantes`, ni este README entran en ella.
 
-La imagen de contenido, `ghcr.io/asociacionmycelium/transparencia-contenido`, lleva los tres ficheros de la página en `/contenido/`, con la misma base nginx (mismo digest) que la de código: trae `cp`, que usa el `initContainer` del despliegue para dejarlos en el directorio que sirve nginx. Su `Dockerfile.contenido` solo tiene `FROM` y `COPY`. La publica el workflow `contenido` y las releases (ver «Regeneración»).
+La imagen de contenido, `ghcr.io/asociacionmycelium/transparencia-contenido`, lleva los tres ficheros de la página en `/contenido/` y, si se generó con ella, la foto de GitHub (`proyectos-github.json`), que nginx no sirve, con la misma base nginx (mismo digest) que la de código: trae `cp`, que usa el `initContainer` del despliegue para dejarlos en el directorio que sirve nginx. Su `Dockerfile.contenido` solo tiene `FROM` y `COPY`. La publica el workflow `contenido` y las releases (ver «Regeneración»).
 
 Esto aplica desde la `v0.4.0`. Las versiones anteriores llevan las páginas dentro de la imagen de código, y `contenido` no publica nada para ellas.
 
