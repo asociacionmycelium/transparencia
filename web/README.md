@@ -148,7 +148,7 @@ Con `<meta http-equiv>` en la página se perdería casi todo: HSTS no vale en un
 
 ## Regeneración
 
-Lo que sale de `documentos` (D38) no pasa por `main` ni por una release: lo publica el workflow `contenido` (`.github/workflows/contenido.yml`) en su propia imagen, `ghcr.io/asociacionmycelium/transparencia-contenido`. Se ejecuta cada 30 minutos y a mano desde Actions, para QA y para prod, uno detrás de otro. Antes, el job `foto` toma la foto de GitHub de la ficha de proyectos y fija el commit de `documentos` (ver «La foto de GitHub»). Para cada entorno:
+Lo que sale de `documentos` (D38) no pasa por `main` ni por una release: lo publica el workflow `contenido` (`.github/workflows/contenido.yml`) en su propia imagen, `ghcr.io/asociacionmycelium/transparencia-contenido`. Se ejecuta con cada push a `main` de `documentos`, varias veces al día por un cron y a mano desde Actions, para QA y para prod, uno detrás de otro (ver «Cuándo se ejecuta»). Antes, el job `foto` toma la foto de GitHub de la ficha de proyectos y fija el commit de `documentos` (ver «La foto de GitHub»). Para cada entorno:
 
 1. Lee del repositorio GitOps la versión de código que corre allí.
 2. Genera la página con la plantilla y el `genera.py` de esa etiqueta, nunca con los de `main`, con `documentos` en el commit que fijó el job `foto` y, si la hay, con su foto.
@@ -160,9 +160,17 @@ Lo que sale de `documentos` (D38) no pasa por `main` ni por una release: lo publ
 
 El código de la versión (`genera.py` y sus tests) corre antes de entrar en GHCR y sin la llave del GitOps. Nada de lo que imprime el workflow dice el repositorio GitOps. No comparte grupo de concurrencia con `release-qa` ni `release-prod`; si el push choca con otro commit, se trae, se rebasa y se reintenta una vez antes de fallar.
 
-Un cambio firmado en `documentos` llega así a QA y a prod en media hora, con la plantilla de la versión de cada entorno. El modo local (`python3 -B web/contenido.py genera`) está en «Generarla y verla», y los tests, en «Tests».
+Un cambio firmado en `documentos` llega así a QA y a prod en unos minutos, con la plantilla de la versión de cada entorno. El modo local (`python3 -B web/contenido.py genera`) está en «Generarla y verla», y los tests, en «Tests».
 
 Esto aplica desde la `v0.4.0`. Las versiones anteriores llevan las páginas dentro de la imagen de código, y `contenido` no publica nada para ellas.
+
+### Cuándo se ejecuta (#93)
+
+- **Con cada push a `main` de `documentos`.** Lo lanza allí el workflow `avisa-contenido`, con un token de una GitHub App de la organización: un token que dura una hora, solo para este repositorio y solo con `actions: write`. Con él solo se puede lanzar `contenido` tal como está en `main`, porque `contenido` no admite entradas. El identificador de la App va en una variable de `documentos` (`CONTENIDO_APP_CLIENT_ID`) y su clave privada, en un secreto (`CONTENIDO_APP_KEY`). Sin la variable, `avisa-contenido` no hace nada.
+- **Por el cron** (`7,37 * * * *`). GitHub no garantiza la hora de un cron y, con carga, se salta ejecuciones: entre el 10 y el 14/12/2026 lo lanzó una o dos veces al día. Se queda como red de respaldo y es lo único que pone al día la foto de GitHub cuando avanza una épica, porque eso no es un push a `documentos`.
+- **A mano**, desde Actions.
+
+Si no hay nada nuevo, termina en «sin cambios» y no publica nada, así que lanzarlo de más no cuesta más que el tiempo de la ejecución.
 
 ### La foto de GitHub (D48, #81)
 

@@ -13,6 +13,9 @@
 # de documentos: los dos entornos generan con esa foto y con ese commit.
 name: contenido
 
+# Cuándo (#93): con cada push a main de documentos, que lo lanza su workflow avisa-contenido; por el
+# cron, que GitHub no lanza a su hora (a veces, una o dos veces al día) y que es lo único que pone al
+# día la foto de GitHub; y a mano. Sin entradas: quien lo lance no puede cambiar lo que hace.
 on:
   schedule:
     - cron: "7,37 * * * *"
