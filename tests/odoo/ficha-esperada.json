@@ -1,0 +1,38 @@
+{
+  "esquema": "transparencia/v1/proyectos",
+  "proyectos": [
+    {
+      "descripcion": "Un calendario & algo\nmás texto\n\nuno\ndos",
+      "estado": "en-marcha",
+      "hitos": [
+        {
+          "alcanzado": true,
+          "marcado": "2026-10-02",
+          "nombre": "Primera versión",
+          "prevista": "2026-09-30",
+          "referencia": "ejemplo/agenda#3"
+        },
+        {
+          "alcanzado": false,
+          "marcado": null,
+          "nombre": "Avisos",
+          "prevista": "2027-03-31",
+          "referencia": "ejemplo/agenda#12"
+        }
+      ],
+      "id": "agenda-compartida",
+      "nombre": "Agenda compartida",
+      "repositorios": [
+        "https://github.com/ejemplo/agenda"
+      ]
+    },
+    {
+      "descripcion": "",
+      "estado": "en-pausa",
+      "hitos": [],
+      "id": "biblioteca-de-semillas",
+      "nombre": "Biblioteca de semillas",
+      "repositorios": []
+    }
+  ]
+}
