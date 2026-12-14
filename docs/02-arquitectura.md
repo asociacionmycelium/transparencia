@@ -9,6 +9,7 @@
 ### Agente publicador (privado)
 - Corre junto al sistema contable, en la red de la entidad. Solo conexiones salientes.
 - **Adaptadores** de origen: Odoo, ERPNext, CSV/Excel, ficheros bancarios (CAMT.053, Norma 43), API de Wise.
+- El primero es el de **proyectos** (D48, [#80](https://github.com/asociacionmycelium/transparencia/issues/80)). Lee de Odoo la ficha pública de cada proyecto, con un usuario de solo lectura y una lista de campos escrita en el código. Hasta que exista el agente, una persona firma lo que escribe y lo sube a `documentos`.
 - Extrae solo asientos **contabilizados** (nunca borradores).
 - Filtra y anonimiza (personas físicas, datos de beneficiarios), firma el lote y lo envía.
 - Proceso nocturno diario; desfase configurable por entidad.
