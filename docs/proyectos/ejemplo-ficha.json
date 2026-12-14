@@ -1,0 +1,56 @@
+{
+  "esquema": "transparencia/v1/proyectos",
+  "proyectos": [
+    {
+      "descripcion": "Un calendario libre para que las entidades del barrio no pisen sus actividades.\n\nLo usan ya tres asociaciones.",
+      "estado": "en-marcha",
+      "hitos": [
+        {
+          "alcanzado": true,
+          "marcado": "2026-11-20",
+          "nombre": "Primera versión en uso",
+          "prevista": null,
+          "referencia": "ejemplo/agenda#3"
+        },
+        {
+          "alcanzado": false,
+          "marcado": null,
+          "nombre": "Avisos por correo",
+          "prevista": "2027-02-28",
+          "referencia": "ejemplo/agenda#12"
+        }
+      ],
+      "id": "agenda-compartida",
+      "nombre": "Agenda compartida",
+      "repositorios": [
+        "https://github.com/ejemplo/agenda"
+      ]
+    },
+    {
+      "descripcion": "Préstamo de semillas de variedades locales. No tiene código: se lleva en la sede.",
+      "estado": "en-marcha",
+      "hitos": [
+        {
+          "alcanzado": true,
+          "marcado": "2026-12-01",
+          "nombre": "Primer préstamo",
+          "prevista": null,
+          "referencia": "ejemplo/coordinacion#4"
+        }
+      ],
+      "id": "biblioteca-de-semillas",
+      "nombre": "Biblioteca de semillas",
+      "repositorios": []
+    },
+    {
+      "descripcion": "",
+      "estado": "en-pausa",
+      "hitos": [],
+      "id": "taller-de-copias",
+      "nombre": "Taller de copias de seguridad",
+      "repositorios": [
+        "https://github.com/ejemplo/taller-copias"
+      ]
+    }
+  ]
+}

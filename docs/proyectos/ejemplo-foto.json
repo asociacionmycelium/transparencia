@@ -1,0 +1,30 @@
+{
+  "epicas": {
+    "ejemplo/agenda#12": {
+      "cerrada": null,
+      "estado": "abierta",
+      "hechas": 1,
+      "total": 4
+    },
+    "ejemplo/agenda#3": {
+      "cerrada": null,
+      "estado": "abierta",
+      "hechas": 5,
+      "total": 6
+    },
+    "ejemplo/coordinacion#4": {
+      "cerrada": "2026-11-28",
+      "estado": "cerrada",
+      "hechas": 0,
+      "total": 0
+    }
+  },
+  "esquema": "transparencia/v1/proyectos-github",
+  "versiones": {
+    "ejemplo/agenda": {
+      "etiqueta": "v1.2.0",
+      "fecha": "2026-12-10"
+    },
+    "ejemplo/taller-copias": null
+  }
+}
