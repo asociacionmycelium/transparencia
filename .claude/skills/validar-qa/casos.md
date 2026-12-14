@@ -13,8 +13,8 @@ Un caso ✖ es **P0** salvo que la columna diga otra cosa.
 | F0c | Auto | Todos los pods están listos con ese digest, se dice cuántos reinicios y en qué arquitectura |
 | F0d | Auto | La Application de QA está `Synced/Healthy` |
 | F0e | Auto | La etiqueta git `vX.Y.Z` es un commit cuya imagen `sha-<7>` es ese mismo digest |
-| F0g | Auto | **Contenido (D38).** El initContainer `contenido` corre `transparencia-contenido:vX.Y.Z-doc<7>@sha256:…`, con la versión pedida y fijada por digest; esa etiqueta de GHCR apunta al mismo digest, y el initContainer terminó bien en todos los pods. En una versión anterior al canal (sin `web/contenido.py`) sale «—» |
-| F0h | Auto | Las etiquetas OCI de la imagen de contenido cuadran: `version` es `vX.Y.Z`, `revision` es el commit de la etiqueta git y `org.asociacionmycelium.documentos.revision` es el commit de `documentos` del `doc<7>`. Es el commit de `documentos` que se valida |
+| F0g | Auto | **Contenido (D38).** El initContainer `contenido` corre `transparencia-contenido:vX.Y.Z-doc<7>@sha256:…` o, si se generó con la foto de GitHub (D48, #88), `…:vX.Y.Z-doc<7>-gh<7>@sha256:…`, con la versión pedida y fijada por digest; esa etiqueta de GHCR apunta al mismo digest, y el initContainer terminó bien en todos los pods. En una versión anterior al canal (sin `web/contenido.py`) sale «—» |
+| F0h | Auto | Las etiquetas OCI de la imagen de contenido cuadran: `version` es `vX.Y.Z`, `revision` es el commit de la etiqueta git y `org.asociacionmycelium.documentos.revision` es el commit de `documentos` del `doc<7>`. Es el commit de `documentos` que se valida. Con `-gh<7>`, la última capa de la imagen lleva `contenido/proyectos-github.json` y los 7 primeros caracteres de su SHA-256 son los del `gh<7>`; sin él, no lo lleva |
 | F0f | Auto | La épica de la versión deja validarla (el comentario «flow · release» del flujo automático, D30, y contraste con sus casillas). ✖ da NO CONCLUYENTE, no NO APTO |
 
 ## Servidor
@@ -33,7 +33,7 @@ Un caso ✖ es **P0** salvo que la columna diga otra cosa.
 | C2 | Auto | Ningún recurso de terceros: `link`, `img`, `script`… sin URL absolutas, y en el CSS ni `url()` de fuera ni `@import`. Los enlaces `<a>` no cuentan: son navegación, no peticiones |
 | C3 | Auto | Sin `<script>`, `<style>`, `style=` ni manejadores `on…=` (D26 y la CSP de #12) |
 | C4 | Auto | Lleva `noindex` mientras no exista la página de privacidad (D33, #26) |
-| C5 | Auto | **Contenido (D38).** Lo servido en `/`, `/index.html`, `/privacidad.html` y `/tarjeta.png` es lo que genera el `genera.py` **de la etiqueta** con `documentos` en el commit de F0h: el HTML byte a byte y la tarjeta por sus píxeles (otra versión de zlib comprime distinto). Necesita el repositorio `documentos` al lado de este, o `MYCELIUM_DOCUMENTOS`; sin él, «—» y NO CONCLUYENTE |
+| C5 | Auto | **Contenido (D38).** Lo servido en `/`, `/index.html`, `/privacidad.html` y `/tarjeta.png` es lo que genera el `genera.py` **de la etiqueta** con `documentos` en el commit de F0h y, si el contenido lleva la foto de GitHub, con ella (`genera.py --github`): el HTML byte a byte y la tarjeta por sus píxeles (otra versión de zlib comprime distinto). Necesita el repositorio `documentos` al lado de este, o `MYCELIUM_DOCUMENTOS`; sin él, «—» y NO CONCLUYENTE |
 
 ## Logs y privacidad (#25)
 

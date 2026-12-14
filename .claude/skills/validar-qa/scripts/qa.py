@@ -32,6 +32,7 @@ local, nombres de nodo ni nada del repositorio de despliegue.
 import argparse
 import hashlib
 import http.client
+import io
 import json
 import os
 import pathlib
@@ -39,6 +40,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.parse
 import urllib.request
@@ -111,22 +113,70 @@ def digest_ghcr(etiqueta, imagen=IMAGEN):
         raise
 
 
-def etiquetas_oci(imagen, digest):
-    """Las etiquetas OCI (Labels) de la imagen de ese digest, leídas de la variante linux/amd64."""
+def registro(imagen):
+    """Una función que pide al registro de GHCR una ruta de esa imagen: JSON, o bytes con crudo."""
     repo, token = token_ghcr(imagen)
 
-    def pide(ruta, acepta):
+    def pide(ruta, acepta, crudo=False):
         req = urllib.request.Request(f"https://ghcr.io/v2/{repo}/{ruta}",
                                      headers={"Authorization": f"Bearer {token}", "Accept": ", ".join(acepta)})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            return json.load(r)
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.read() if crudo else json.load(r)
+    return pide
+
+
+def manifiesto_amd64(pide, digest):
+    """El manifiesto de la variante linux/amd64 del digest (o el propio, si no es un índice)."""
     indice = pide(f"manifests/{digest}", INDICES + MANIFIESTOS)
     if "manifests" in indice:
         variante = next(m for m in indice["manifests"]
                         if m.get("platform", {}).get("os") == "linux" and m["platform"].get("architecture") == "amd64")
         indice = pide(f"manifests/{variante['digest']}", MANIFIESTOS)
-    config = pide(f"blobs/{indice['config']['digest']}", ["application/json", "*/*"])
+    return indice
+
+
+def etiquetas_oci(imagen, digest):
+    """Las etiquetas OCI (Labels) de la imagen de ese digest, leídas de la variante linux/amd64."""
+    pide = registro(imagen)
+    config = pide(f"blobs/{manifiesto_amd64(pide, digest)['config']['digest']}", ["application/json", "*/*"])
     return config.get("config", {}).get("Labels") or {}
+
+
+FOTO = "proyectos-github.json"   # la foto de GitHub en el contenido (D48, #81)
+
+
+def foto_de_capa(capa):
+    """La foto de GitHub de una capa de la imagen de contenido (tar, comprimido o no), o None."""
+    with tarfile.open(fileobj=io.BytesIO(capa), mode="r:*") as tar:
+        for m in tar.getmembers():
+            if m.isfile() and m.name.lstrip("./") == f"contenido/{FOTO}":
+                return tar.extractfile(m).read()
+    return None
+
+
+def foto_oci(imagen, digest):
+    """La foto de GitHub de la imagen de contenido, o None. Va en su última capa (`COPY . /contenido/`)."""
+    pide = registro(imagen)
+    capa = manifiesto_amd64(pide, digest)["layers"][-1]["digest"]
+    return foto_de_capa(pide(f"blobs/{capa}", ["*/*"], crudo=True))
+
+
+ETIQUETA_CONTENIDO = re.compile(r"(v\d+\.\d+\.\d+)-doc([0-9a-f]{7})(?:-gh([0-9a-f]{7}))?")
+
+
+def lee_etiqueta_contenido(etiqueta, version):
+    """De `vX.Y.Z-doc<7>[-gh<7>]`, los 7 de documentos y los de la foto (o None); None si no es de esa versión."""
+    m = ETIQUETA_CONTENIDO.fullmatch(etiqueta)
+    if not m or m.group(1) != version:
+        return None
+    return {"doc": m.group(2), "gh": m.group(3)}
+
+
+def foto_cuadra(gh, foto):
+    """Con -gh<7>, la imagen lleva la foto y su SHA-256 empieza por esos 7; sin él, no la lleva."""
+    if gh is None:
+        return foto is None
+    return foto is not None and hashlib.sha256(foto).hexdigest()[:7] == gh
 
 
 def pixeles_png(datos):
@@ -213,11 +263,12 @@ def fase0_contenido(version, commit, dep, pods):
     """F0g y F0h: qué contenido corre QA y con qué se generó (D38). Devuelve sus datos o None."""
     inits = [c for c in dep["spec"]["template"]["spec"].get("initContainers", []) if c["name"] == "contenido"]
     imagen = inits[0]["image"] if inits else ""
-    m = re.fullmatch(re.escape(CONTENIDO) + r":(v\d+\.\d+\.\d+-doc[0-9a-f]{7})@(sha256:[0-9a-f]{64})", imagen)
-    if not m or not m.group(1).startswith(version + "-doc"):
+    m = re.fullmatch(re.escape(CONTENIDO) + r":(" + ETIQUETA_CONTENIDO.pattern + r")@(sha256:[0-9a-f]{64})", imagen)
+    partes = lee_etiqueta_contenido(m.group(1), version) if m else None
+    if partes is None:
         caso("F0g", False, f"QA no corre el contenido de `{version}` fijado por digest: `{imagen.split('/')[-1] or 'sin initContainer contenido'}`")
         return None
-    etiqueta, digest = m.groups()
+    etiqueta, digest = m.group(1), m.groups()[-1]
     ghcr = digest_ghcr(etiqueta, CONTENIDO)
     estados = [s for p in pods for s in p["status"].get("initContainerStatuses", []) if s["name"] == "contenido"]
     completos = [s for s in estados if s.get("imageID", "").endswith(digest)
@@ -233,12 +284,17 @@ def fase0_contenido(version, commit, dep, pods):
     fallos = [n for n, ok in (
         ("version", et.get("org.opencontainers.image.version") == version),
         ("revision", et.get("org.opencontainers.image.revision") == commit),
-        ("documentos", re.fullmatch(r"[0-9a-f]{40}", docs or "") is not None and docs[:7] == etiqueta[-7:]),
+        ("documentos", re.fullmatch(r"[0-9a-f]{40}", docs or "") is not None and docs[:7] == partes["doc"]),
     ) if not ok]
+    # La foto de GitHub (D48, #81, #88): con -gh<7>, la imagen la lleva y su huella es esa; sin él, no.
+    foto = foto_oci(CONTENIDO, digest)
+    if not foto_cuadra(partes["gh"], foto):
+        fallos.append("foto de GitHub")
     caso("F0h", not fallos, f"etiquetas OCI del contenido: versión `{et.get('org.opencontainers.image.version')}`, "
          f"código `{(et.get('org.opencontainers.image.revision') or '?')[:7]}`, documentos `{docs[:7] or '?'}`"
+         + (f" · foto de GitHub `{hashlib.sha256(foto).hexdigest()[:7]}`" if foto else " · sin foto de GitHub")
          + (f" · no cuadran: {', '.join(fallos)}" if fallos else " · cuadran con la etiqueta"))
-    return None if fallos else {"etiqueta": etiqueta, "digest": digest, "documentos": docs}
+    return None if fallos else {"etiqueta": etiqueta, "digest": digest, "documentos": docs, "foto": foto}
 
 
 def epica(version):
@@ -349,7 +405,8 @@ def contenido(url, commit, canal):
 
 
 def contenido_generado(url, commit, canal):
-    """C5: lo servido es lo que genera el genera.py de la etiqueta con documentos en el commit de F0h."""
+    """C5: lo servido es lo que genera el genera.py de la etiqueta con documentos en el commit de F0h
+    y, si el contenido la lleva, con su foto de GitHub (genera.py --github)."""
     docs = canal["documentos"]
     if not (DOCUMENTOS / ".git").exists():
         caso("C5", None, "no ejercido: falta el repositorio documentos al lado de este (o MYCELIUM_DOCUMENTOS)")
@@ -363,8 +420,11 @@ def contenido_generado(url, commit, canal):
         subprocess.run(["tar", "-x", "-C", str(codigo)], input=arch, check=True)
         sh("git", "clone", "-q", "--shared", "--no-checkout", str(DOCUMENTOS), str(doc))
         sh("git", "-C", str(doc), "checkout", "-q", "--detach", docs)
-        r = subprocess.run([sys.executable, "-B", str(codigo / "web" / "genera.py"), "--salida", str(salida)],
-                           capture_output=True, text=True, env={**os.environ, "MYCELIUM_DOCUMENTOS": str(doc)})
+        orden = [sys.executable, "-B", str(codigo / "web" / "genera.py"), "--salida", str(salida)]
+        if canal.get("foto") is not None:
+            (d / FOTO).write_bytes(canal["foto"])
+            orden += ["--github", str(d / FOTO)]
+        r = subprocess.run(orden, capture_output=True, text=True, env={**os.environ, "MYCELIUM_DOCUMENTOS": str(doc)})
         if r.returncode != 0:
             print(r.stdout + r.stderr, file=sys.stderr)
             caso("C5", False, "el genera.py de la etiqueta no pudo generar el contenido; el detalle está en stderr")
@@ -377,7 +437,8 @@ def contenido_generado(url, commit, canal):
             if st != 200 or not igual:
                 distintos.append(f"{ruta} ({st})")
     caso("C5", not distintos, f"lo servido en `/` y {', '.join(PAGINAS)} es lo que genera `genera.py` de `{commit[:7]}` "
-         f"con documentos `{docs[:7]}` (la tarjeta, por sus píxeles)" if not distintos else f"distintos: {distintos}")
+         f"con documentos `{docs[:7]}`" + (" y la foto de GitHub del contenido" if canal.get("foto") is not None else "")
+         + " (la tarjeta, por sus píxeles)" if not distintos else f"distintos: {distintos}")
     return generado
 
 

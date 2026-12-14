@@ -102,3 +102,55 @@ def test_cabeceras_de_curl_toma_la_ultima_respuesta():
     estado, cab = qa.cabeceras_texto(texto)
     assert estado == 403 and cab["cf-mitigated"] == "challenge" and qa.reto(estado, cab) is True
     assert qa.cabeceras_texto("") == (None, {})
+
+
+# ── F0g, F0h y C5 con la foto de GitHub (D48, #81, #88) ────────────────────────────────────────────
+def capa(ficheros, modo="w:gz"):
+    """Una capa como la de `COPY . /contenido/`: un tar con el directorio y sus ficheros."""
+    import io
+    import tarfile
+    datos = io.BytesIO()
+    with tarfile.open(fileobj=datos, mode=modo) as tar:
+        d = tarfile.TarInfo("contenido")
+        d.type = tarfile.DIRTYPE
+        tar.addfile(d)
+        for nombre, contenido in ficheros.items():
+            info = tarfile.TarInfo(nombre)
+            info.size = len(contenido)
+            tar.addfile(info, io.BytesIO(contenido))
+    return datos.getvalue()
+
+
+FOTO = b'{"epicas": {}, "esquema": "transparencia/v1/proyectos-github", "versiones": {}}\n'
+GH = hashlib.sha256(FOTO).hexdigest()[:7]
+
+
+def test_etiqueta_de_contenido_con_y_sin_foto():
+    assert qa.lee_etiqueta_contenido("v0.7.0-docd32cf21", "v0.7.0") == {"doc": "d32cf21", "gh": None}
+    assert qa.lee_etiqueta_contenido(f"v0.7.0-docd32cf21-gh{GH}", "v0.7.0") == {"doc": "d32cf21", "gh": GH}
+
+
+def test_etiqueta_de_contenido_de_otra_version_o_mal_formada():
+    for etiqueta in ("v0.6.0-docd32cf21", "v0.7.0-docd32cf2", "v0.7.0-docd32cf21-gh", "v0.7.0-docd32cf21-ghABCDEF0",
+                     "v0.7.0-docd32cf21-gh1234567-x", "v0.7.0"):
+        assert qa.lee_etiqueta_contenido(etiqueta, "v0.7.0") is None, etiqueta
+
+
+def test_la_foto_sale_de_la_capa_del_contenido():
+    ficheros = {"contenido/index.html": b"<!DOCTYPE html>", "contenido/proyectos-github.json": FOTO}
+    assert qa.foto_de_capa(capa(ficheros)) == FOTO
+    assert qa.foto_de_capa(capa(ficheros, "w")) == FOTO
+    assert qa.foto_de_capa(capa({"./contenido/proyectos-github.json": FOTO})) == FOTO
+
+
+def test_sin_foto_en_la_capa():
+    assert qa.foto_de_capa(capa({"contenido/index.html": b"<!DOCTYPE html>"})) is None
+    assert qa.foto_de_capa(capa({"otro/proyectos-github.json": FOTO})) is None
+
+
+def test_la_foto_cuadra_con_la_etiqueta():
+    assert qa.foto_cuadra(GH, FOTO)
+    assert qa.foto_cuadra(None, None)
+    assert not qa.foto_cuadra(GH, None)            # la etiqueta dice foto y la imagen no la lleva
+    assert not qa.foto_cuadra(None, FOTO)          # la imagen lleva una foto que la etiqueta no dice
+    assert not qa.foto_cuadra("0000000", FOTO)     # otra foto
