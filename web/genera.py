@@ -32,6 +32,8 @@ tabla como «Verificada» o «No comprobada». La puerta que no deja publicar na
 un cambio que la página usa o enseña no está firmado es puerta() en
 web/contenido.py (D38, #54).
 
+La sección «Proyectos» (D48) lee la ficha de documentos/datos/proyectos.json y, con --github, la foto de los datos públicos de GitHub que escribe web/contenido.py foto (#81), y las comprueba con el contrato de docs/proyectos (web/proyectos.py). El guion se para si una de las dos no cumple el contrato o si la foto no cubre la ficha justo; sin ficha o sin foto no se para, y lo dice. La foto se guarda en la salida como proyectos-github.json, para que con el contenido publicado se pueda regenerar la misma página.
+
 El guion se para si una fuente cambia de forma, si una seta se queda sin filamento
 o si un hueco (class="hueco") pierde hidden, si una sección con hueco no dice cuándo llegan sus datos, si el texto escrito a mano de una página promete el voto de cada cargo o quién se apartó (D37), si la página lleva algo que la CSP de web/cabeceras bloquearía o si web/cabeceras no lleva exactamente las cabeceras de CABECERAS: mejor no publicar que publicar algo roto.
 También se para si una marca de una plantilla no queda vacía o no está en la página generada.
@@ -41,6 +43,7 @@ La página no lleva JavaScript: lo que haya que calcular se calcula aquí.
 
 Uso: python3 web/genera.py   (solo biblioteca estándar; se puede repetir)
      python3 web/genera.py --salida /otro/directorio
+     python3 web/genera.py --github /ruta/a/proyectos-github.json
      MYCELIUM_DOCUMENTOS=/ruta/a/documentos python3 web/genera.py
 """
 import argparse
@@ -58,6 +61,8 @@ from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
 
+import proyectos   # web/proyectos.py: el contrato de la sección Proyectos (D48, #79)
+
 AQUI = Path(__file__).parent
 PAGINA = AQUI / "publico" / "index.html"
 PRIVACIDAD = AQUI / "publico" / "privacidad.html"
@@ -74,6 +79,8 @@ ESTILO = AQUI / "publico" / "estilo.css"
 DIR_FUENTES = AQUI / "publico" / "fuentes"
 MARCA = AQUI / "marca.json"        # la escribe web/marca.py (#48)
 CABECERAS_FICHERO = AQUI / "cabeceras"
+FICHA = Path("datos") / "proyectos.json"   # la ficha de proyectos, en documentos (D48)
+FOTO = "proyectos-github.json"             # la foto de GitHub, en la salida junto al contenido (#81)
 
 # Las fuentes que se piden antes que el CSS: la del texto y la de la marca (#71). Cada una va
 # con la misma dirección que en estilo.css; si no, el navegador la baja dos veces y avisa.
@@ -1230,6 +1237,44 @@ def cumple_csp(html, css):
             para(f"estilo.css pide algo de fuera, que la CSP bloquearía: url({u})")
 
 
+# ---------- Proyectos (D48): la ficha y la foto de GitHub ----------
+
+def lee_json(ruta, que):
+    """El JSON de ruta; para si no se puede leer o no es JSON."""
+    try:
+        return json.loads(ruta.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        para(f"no puedo leer {que}: {e}")
+
+
+def aviso(texto):
+    print(f"::warning::genera.py: {texto}", file=sys.stderr)
+
+
+def ficha_y_foto(ruta_foto):
+    """La ficha de proyectos de documentos y la foto de GitHub, comprobadas con el contrato (D48, #79, #81). Devuelve (ficha, foto), y cualquiera de las dos puede ser None. Sin ficha o sin foto no para: lo dice. Para si una de las dos no cumple el contrato o si la foto no cubre la ficha justo. Los hitos que no cuadran con su épica se avisan y no paran."""
+    ruta_ficha = DOCUMENTOS / FICHA
+    if not ruta_ficha.is_file():
+        print(f"proyectos: documentos no tiene {FICHA.as_posix()}: la sección sale sin la ficha ni el avance de GitHub")
+        return None, None
+    ficha = lee_json(ruta_ficha, f"la ficha de proyectos ({FICHA.as_posix()})")
+    try:
+        proyectos.comprueba_ficha(ficha)
+    except proyectos.Contrato as e:
+        para(f"la ficha de proyectos ({FICHA.as_posix()}) no cumple el contrato de docs/proyectos: {e}")
+    if ruta_foto is None or not Path(ruta_foto).is_file():
+        aviso("sin foto de GitHub: la sección Proyectos sale sin el avance de GitHub")
+        return ficha, None
+    foto = lee_json(Path(ruta_foto), "la foto de GitHub")
+    try:
+        proyectos.comprueba_foto(foto, ficha)
+    except proyectos.Contrato as e:
+        para(f"la foto de GitHub no cumple el contrato de docs/proyectos: {e}")
+    for a in proyectos.cruza(ficha, foto):
+        aviso(a)
+    return ficha, foto
+
+
 # ---------- Montaje ----------
 
 MARCA_G = re.compile(r"(<!--G:([\w-]+)-->)(.*?)(<!--/G:\2-->)", re.S)
@@ -1259,8 +1304,12 @@ def main(argv=()):
     opciones = argparse.ArgumentParser(description="Genera el contenido de la página con lo que hay en documentos (D38).")
     opciones.add_argument("--salida", type=Path, default=SALIDA,
                           help="directorio donde escribir index.html, privacidad.html y tarjeta.png (por defecto, web/contenido)")
+    opciones.add_argument("--github", type=Path, default=None,
+                          help="la foto de los datos públicos de GitHub de la sección Proyectos (D48), la que escribe "
+                               "contenido.py foto; sin ella, la sección sale sin el avance de GitHub")
     args = opciones.parse_args(list(argv))
     comprobar_cabeceras()
+    ficha, foto = ficha_y_foto(args.github)
     # Sin lotes todavía: unos pocos filamentos, sembrados con el nombre.
     semilla = hashlib.sha256(NOMBRE.encode()).hexdigest()
     red_vacia, n0, reglas_red = red(semilla, BROTES, densa=False)
@@ -1295,12 +1344,20 @@ def main(argv=()):
     escribe_tarjeta(png, crudo, salida)
     (salida / PAGINA.name).write_text(html, encoding="utf-8")
     (salida / PRIVACIDAD.name).write_text(html_privacidad, encoding="utf-8")
+    if foto is not None:
+        texto_foto = proyectos.escribe(foto)
+        ruta_foto = salida / FOTO
+        if not ruta_foto.is_file() or ruta_foto.read_text(encoding="utf-8") != texto_foto:
+            ruta_foto.write_text(texto_foto, encoding="utf-8")
+    else:
+        (salida / FOTO).unlink(missing_ok=True)
     for ruta, plantilla in plantillas.items():
         if ruta.read_text(encoding="utf-8") != plantilla:
             ruta.write_text(plantilla, encoding="utf-8")
     if ESTILO.read_text(encoding="utf-8") != css:
         ESTILO.write_text(css, encoding="utf-8")
-    print(f"fuentes: {DOCUMENTOS}\nsalida: {salida}\nfilamentos: {n0}\n{len(html) / 1024:.0f} KB\ntarjeta: {len(png) / 1024:.0f} KB")
+    print(f"fuentes: {DOCUMENTOS}\nsalida: {salida}\nfilamentos: {n0}\n{len(html) / 1024:.0f} KB\ntarjeta: {len(png) / 1024:.0f} KB"
+          f"\nfoto de GitHub: {'sí' if foto is not None else 'no'}")
 
 
 def rellenar(ruta, bloques):
