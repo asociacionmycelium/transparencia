@@ -4,6 +4,7 @@ Comprueba que los ejemplos guardados cumplen el contrato y están escritos en su
 cada forma rota se detecta, y las reglas del paso del sistema contable a la ficha.
 """
 import copy
+import inspect
 import json
 import subprocess
 import sys
@@ -12,6 +13,7 @@ from pathlib import Path
 import pytest
 
 import proyectos_ejemplo as p
+import proyectos as web
 
 DIR = Path(p.__file__).resolve().parent
 SCRIPT = DIR / "proyectos_ejemplo.py"
@@ -177,3 +179,28 @@ def test_separa_referencia():
 def test_separa_referencia_para(nombre, repos, mensaje):
     with pytest.raises(p.Contrato, match=mensaje):
         p.separa_referencia(nombre, repos)
+
+
+# ---------- El contrato que usa la página (web/proyectos.py) ----------
+
+FUNCIONES_WEB = ["Contrato", "repo_github", "escribe", "_claves", "_texto", "_fecha", "_entero",
+                 "comprueba_ficha", "referencias", "repos_github", "comprueba_foto", "cruza",
+                 "fecha_alcanzado"]
+CONSTANTES_WEB = ["ESQUEMA_FICHA", "ESQUEMA_FOTO", "ESTADOS", "CLAVES_FICHA", "CLAVES_PROYECTO",
+                  "CLAVES_HITO", "CLAVES_FOTO", "CLAVES_EPICA", "CLAVES_VERSION", "RE_ID", "RE_FECHA",
+                  "RE_REPO_URL", "RE_GITHUB", "RE_REFERENCIA", "RE_LINEA_REPO"]
+
+
+def test_el_contrato_de_web_es_el_de_referencia():
+    for n in FUNCIONES_WEB:
+        assert inspect.getsource(getattr(web, n)) == inspect.getsource(getattr(p, n)), f"{n} se ha separado"
+    for c in CONSTANTES_WEB:
+        assert getattr(web, c) == getattr(p, c), f"{c} se ha separado"
+
+
+def test_el_contrato_de_web_para_con_su_propia_excepcion(ficha, foto):
+    web.comprueba_ficha(ficha)
+    web.comprueba_foto(foto, ficha)
+    foto["tomada"] = "2026-12-15"
+    with pytest.raises(web.Contrato, match="sobran las claves"):
+        web.comprueba_foto(foto, ficha)
