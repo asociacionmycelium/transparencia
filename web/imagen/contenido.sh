@@ -3,7 +3,7 @@
 #
 # Prueba y publica la imagen de contenido de la página (D38, #54):
 # ghcr.io/asociacionmycelium/transparencia-contenido, con el index.html, el privacidad.html y la
-# tarjeta.png que web/contenido.py genera con documentos y con el código de una versión.
+# tarjeta.png y, si se generó con ella, la foto de GitHub (proyectos-github.json, #81) que web/contenido.py genera con documentos y con el código de una versión.
 #
 # Lo llaman los workflows contenido, release-qa y release-prod, siempre desde el checkout del
 # propio workflow y nunca desde el de la versión: el código de la versión solo entra como datos
@@ -39,6 +39,7 @@ AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 DOCKERFILE="$AQUI/Dockerfile.contenido"
 IMAGEN_CONTENIDO=ghcr.io/asociacionmycelium/transparencia-contenido
 FICHEROS=(index.html privacidad.html tarjeta.png)
+FOTO=proyectos-github.json
 PRUEBA_CONTENIDO=transparencia-contenido:prueba
 CONTENEDOR_CONTENIDO=transparencia-contenido-prueba
 CONTENEDOR_WEB=transparencia-web-prueba
@@ -86,6 +87,18 @@ comprueba_contenido() {
   for f in "${FICHEROS[@]}"; do
     [ -f "$1/$f" ] || mal "al contenido le falta $f"
   done
+}
+
+# La foto de GitHub (#81): con -gh<7> en la etiqueta, el contenido la lleva y es esa; sin él, no la lleva.
+comprueba_foto() {
+  local gh=""
+  if [[ "$ETIQUETA" == *-gh* ]]; then gh=${ETIQUETA##*-gh}; fi
+  if [ -n "$gh" ]; then
+    [ -f "$1/$FOTO" ] || mal "la etiqueta $ETIQUETA dice que va con la foto de GitHub y al contenido le falta $FOTO"
+    [ "$(sha256sum "$1/$FOTO" | cut -c1-7)" = "$gh" ] || mal "la foto de GitHub del contenido no es la de la etiqueta $ETIQUETA"
+  else
+    [ ! -e "$1/$FOTO" ] || mal "el contenido lleva $FOTO y la etiqueta $ETIQUETA no lo dice"
+  fi
 }
 
 limpia() {
@@ -157,15 +170,17 @@ quita_builder() {
 }
 
 publica() {
-  local contenido=$1 v
+  local contenido=$1 v resto
   for v in VERSION ETIQUETA CODIGO_SHA DOCUMENTOS_SHA; do
     [ -n "${!v:-}" ] || mal "falta $v en el entorno"
   done
-  [[ "$ETIQUETA" =~ ^${VERSION//./\\.}-doc[0-9a-f]{7}$ ]] || mal "la etiqueta $ETIQUETA no es $VERSION-doc<7>"
+  [[ "$ETIQUETA" =~ ^${VERSION//./\\.}-doc[0-9a-f]{7}(-gh[0-9a-f]{7})?$ ]] || mal "la etiqueta $ETIQUETA no es $VERSION-doc<7> ni $VERSION-doc<7>-gh<7>"
   [[ "$CODIGO_SHA" =~ ^[0-9a-f]{40}$ ]] || mal "CODIGO_SHA no es un commit entero"
   [[ "$DOCUMENTOS_SHA" =~ ^[0-9a-f]{40}$ ]] || mal "DOCUMENTOS_SHA no es un commit entero"
-  [ "${ETIQUETA##*-doc}" = "${DOCUMENTOS_SHA:0:7}" ] || mal "la etiqueta $ETIQUETA no es del commit de documentos $DOCUMENTOS_SHA"
+  resto=${ETIQUETA#"$VERSION"-doc}
+  [ "${resto:0:7}" = "${DOCUMENTOS_SHA:0:7}" ] || mal "la etiqueta $ETIQUETA no es del commit de documentos $DOCUMENTOS_SHA"
   comprueba_contenido "$contenido"
+  comprueba_foto "$contenido"
   contenido=$(cd "$contenido" && pwd)
   local ref="$IMAGEN_CONTENIDO:$ETIQUETA" digest arqs
 

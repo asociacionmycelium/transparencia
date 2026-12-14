@@ -5,6 +5,7 @@ código de la versión es una copia de web/ con su web/firmantes cambiado por es
 esto toca el web/publico/ ni el web/contenido/ reales, ni la configuración de git de quien los
 corre (conftest.git_aislado).
 """
+import hashlib
 import json
 import os
 import re
@@ -28,6 +29,8 @@ N_CAMBIOS = 8   # los que enseña la tabla de cambios (genera.N_CAMBIOS)
 DIGEST_A = "sha256:" + "a" * 64
 DIGEST_B = "sha256:" + "b" * 64
 DIGEST_C = "sha256:" + "c" * 64
+FOTO_PRUEBA = Path(__file__).resolve().parent / "github" / "foto.json"
+FICHA_EJEMPLO = RAIZ / "docs" / "proyectos" / "ejemplo-ficha.json"
 
 
 @pytest.fixture(autouse=True)
@@ -74,6 +77,15 @@ def anade(repo, ruta, texto):
     with open(repo / ruta, "a", encoding="utf-8") as f:
         f.write(f"\n{texto}\n")
     git(repo, "add", ruta)
+
+
+def con_ficha(docs, clave, firmado=True):
+    """La ficha de ejemplo del contrato en docs/datos/proyectos.json, en un commit; devuelve su hash."""
+    destino = docs / "datos" / "proyectos.json"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(FICHA_EJEMPLO, destino)
+    git(docs, "add", "datos/proyectos.json")
+    return commit(docs, clave, "La ficha de proyectos", firmado=firmado)
 
 
 def linea_firmantes(clave, opciones='namespaces="git"'):
@@ -326,6 +338,100 @@ def test_version_anterior_al_canal_no_publica(tmp_path, monkeypatch):
     assert not (tmp_path / "salida").exists()
 
 
+# --- la foto de GitHub (#81) ------------------------------------------------------------------
+
+def huella_prueba():
+    return hashlib.sha256(FOTO_PRUEBA.read_bytes()).hexdigest()[:7]
+
+
+def test_con_foto_la_etiqueta_lleva_gh_y_el_contenido_la_foto(codigo, docs, clave, tmp_path, monkeypatch):
+    con_ficha(docs, clave)
+    fichero = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(fichero))
+    salida = tmp_path / "salida"
+    r = genera(codigo, salida, "--github", FOTO_PRUEBA)
+    assert r.returncode == 0, r.stderr
+    cabeza = git(docs, "rev-parse", "HEAD")
+    assert salidas(fichero)["etiqueta"] == f"{VERSION}-doc{cabeza[:7]}-gh{huella_prueba()}"
+    assert salidas(fichero)["publica"] == "true"
+    assert (salida / "proyectos-github.json").read_bytes() == FOTO_PRUEBA.read_bytes()
+
+
+def test_con_la_misma_foto_no_hay_cambios(codigo, docs, clave, tmp_path, monkeypatch):
+    con_ficha(docs, clave)
+    fichero = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(fichero))
+    etiqueta = f"{VERSION}-doc{git(docs, 'rev-parse', 'HEAD')[:7]}-gh{huella_prueba()}"
+    ov = overlay(tmp_path, etiqueta_contenido=etiqueta)
+    r = genera(codigo, tmp_path / "salida", "--overlay", ov, "--entorno", "qa", "--github", FOTO_PRUEBA)
+    assert r.returncode == 0, r.stderr
+    assert f"qa: sin cambios ({etiqueta})" in r.stdout
+    assert salidas(fichero)["publica"] == "false"
+
+
+def test_sin_foto_la_etiqueta_es_la_de_siempre_y_no_queda_foto(codigo, docs, clave, tmp_path, monkeypatch):
+    con_ficha(docs, clave)
+    fichero = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(fichero))
+    salida = tmp_path / "salida"
+    r = genera(codigo, salida, "--github", FOTO_PRUEBA)
+    assert r.returncode == 0, r.stderr
+    assert (salida / "proyectos-github.json").is_file()
+    r = genera(codigo, salida)
+    assert r.returncode == 0, r.stderr
+    cabeza = git(docs, "rev-parse", "HEAD")
+    assert salidas(fichero)["etiqueta"] == f"{VERSION}-doc{cabeza[:7]}"
+    assert "-gh" not in salidas(fichero)["etiqueta"]
+    assert not (salida / "proyectos-github.json").exists()
+
+
+def test_con_foto_y_sin_ficha_genera_sin_la_foto(codigo, docs, tmp_path, monkeypatch):
+    fichero = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(fichero))
+    salida = tmp_path / "salida"
+    r = genera(codigo, salida, "--github", FOTO_PRUEBA)
+    assert r.returncode == 0, r.stderr
+    assert "-gh" not in salidas(fichero)["etiqueta"]
+    assert "no tiene la ficha de proyectos" in r.stdout
+    assert not (salida / "proyectos-github.json").exists()
+
+
+def test_con_una_foto_que_no_existe_genera_sin_ella_y_avisa(codigo, docs, clave, tmp_path, monkeypatch):
+    con_ficha(docs, clave)
+    fichero = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(fichero))
+    salida = tmp_path / "salida"
+    r = genera(codigo, salida, "--github", tmp_path / "no-esta.json")
+    assert r.returncode == 0, r.stderr
+    assert "-gh" not in salidas(fichero)["etiqueta"]
+    assert "::warning::" in r.stdout
+    assert not (salida / "proyectos-github.json").exists()
+
+
+def test_una_version_sin_proyectos_py_genera_sin_foto(docs, clave, tmp_path, capsys):
+    import contenido
+    con_ficha(docs, clave)
+    codigo_sin_proyectos = tmp_path / "sin-proyectos"
+    (codigo_sin_proyectos / "web").mkdir(parents=True)
+    (codigo_sin_proyectos / "web" / "contenido.py").write_text("", encoding="utf-8")
+    assert contenido.foto_que_usa(FOTO_PRUEBA, codigo_sin_proyectos, docs, "v9.9.8") is None
+    assert "anterior a la foto de GitHub" in capsys.readouterr().out
+
+
+def test_firma_ficha_sin_firmar_para(codigo, docs, clave, tmp_path):
+    h = con_ficha(docs, clave, firmado=False)
+    for n in range(N_CAMBIOS + 1):
+        commit(docs, clave, f"Cambio firmado {n}", vacio=True)
+    # Ya no sale en la tabla: lo encuentra porque toca la ficha, que ahora lee el generador.
+    assert h not in git(docs, "log", f"-n{N_CAMBIOS}", "--format=%H").split()
+    salida = tmp_path / "salida"
+    r = genera(codigo, salida)
+    assert r.returncode != 0
+    assert "puerta de firmas" in r.stderr
+    assert h[:7] in r.stderr
+    assert vacia(salida)
+
+
 # --- lee y escribe ----------------------------------------------------------------------------
 
 def test_escribe_cambia_exactamente_dos_lineas(tmp_path):
@@ -451,6 +557,49 @@ def test_solo_prueba_sin_sesion_de_ghcr_si_llega_a_docker(tmp_path):
     r, marca = solo_prueba(tmp_path, {"otro.example": {"auth": "eDp5"}})
     assert r.returncode != 0
     assert marca.exists()
+
+
+TEXTO_FOTO = '{"esquema": "foto de prueba"}\n'
+H_FOTO = hashlib.sha256(TEXTO_FOTO.encode("utf-8")).hexdigest()[:7]
+
+
+def publica(tmp_path, etiqueta, foto=None):
+    """Lanza contenido.sh --publica con un docker falso; devuelve (resultado, marca de docker)."""
+    bin_, marca = docker_falso(tmp_path)
+    contenido = tmp_path / "contenido"
+    contenido.mkdir()
+    for nombre in FICHEROS:
+        (contenido / nombre).write_text("x", encoding="utf-8")
+    if foto is not None:
+        (contenido / "proyectos-github.json").write_text(foto, encoding="utf-8")
+    env = dict(os.environ, PATH=f"{bin_}{os.pathsep}{os.environ['PATH']}", VERSION="v9.9.9",
+               ETIQUETA=etiqueta, CODIGO_SHA="a" * 40, DOCUMENTOS_SHA="1234567" + "0" * 33)
+    r = subprocess.run(["bash", str(CONTENIDO_SH), "--publica", str(contenido)],
+                       capture_output=True, text=True, env=env, timeout=60)
+    return r, marca
+
+
+@pytest.mark.parametrize("etiqueta, foto", [
+    (f"v9.9.9-doc1234567-gh{H_FOTO}", TEXTO_FOTO),
+    ("v9.9.9-doc1234567", None),
+])
+def test_publica_con_la_etiqueta_y_la_foto_que_cuadran_llega_a_docker(tmp_path, etiqueta, foto):
+    r, marca = publica(tmp_path, etiqueta, foto)
+    assert marca.exists(), r.stderr
+
+
+@pytest.mark.parametrize("etiqueta, foto, mensaje", [
+    ("v9.9.9-doc1234567-gh0000000", TEXTO_FOTO, "no es la de la etiqueta"),
+    (f"v9.9.9-doc1234567-gh{H_FOTO}", None, "le falta proyectos-github.json"),
+    ("v9.9.9-doc1234567", TEXTO_FOTO, "no lo dice"),
+    (f"v9.9.9-doc7654321-gh{H_FOTO}", TEXTO_FOTO, "no es del commit de documentos"),
+    ("v9.9.9-doc1234567-ghzzzzzzz", TEXTO_FOTO, "no es v9.9.9-doc<7>"),
+])
+def test_publica_rechaza_la_etiqueta_o_la_foto_que_no_cuadran_sin_llegar_a_docker(tmp_path, etiqueta, foto, mensaje):
+    r, marca = publica(tmp_path, etiqueta, foto)
+    assert r.returncode != 0
+    assert "::error::" in r.stderr and mensaje in r.stderr, r.stderr
+    assert not marca.exists()
 
 
 def variable_sh(nombre):

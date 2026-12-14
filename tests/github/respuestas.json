@@ -1,0 +1,59 @@
+{
+  "/repos/ejemplo/agenda/issues/3": {
+    "estado": 200,
+    "cuerpo": {
+      "state": "open",
+      "closed_at": null,
+      "sub_issues_summary": {"total": 6, "completed": 5, "percent_completed": 83},
+      "title": "Título de prueba de agenda 3",
+      "user": {"login": "persona-de-prueba"},
+      "assignees": [{"login": "persona-de-prueba"}],
+      "closed_by": null
+    }
+  },
+  "/repos/ejemplo/agenda/issues/12": {
+    "estado": 200,
+    "cuerpo": {
+      "state": "open",
+      "closed_at": null,
+      "sub_issues_summary": {"total": 4, "completed": 1, "percent_completed": 25},
+      "title": "Título de prueba de agenda 12",
+      "user": {"login": "persona-de-prueba"},
+      "assignees": [{"login": "persona-de-prueba"}],
+      "closed_by": null
+    }
+  },
+  "/repos/ejemplo/coordinacion/issues/4": {
+    "estado": 200,
+    "cuerpo": {
+      "state": "closed",
+      "closed_at": "2026-11-27T23:30:00Z",
+      "sub_issues_summary": {"total": 0, "completed": 0, "percent_completed": 0},
+      "title": "Título de prueba de coordinacion 4",
+      "user": {"login": "persona-de-prueba"},
+      "assignees": [{"login": "persona-de-prueba"}],
+      "closed_by": {"login": "persona-de-prueba"}
+    }
+  },
+  "/repos/ejemplo/agenda/releases/latest": {
+    "estado": 200,
+    "cuerpo": {
+      "tag_name": "v1.2.0",
+      "published_at": "2026-12-09T23:15:00Z",
+      "name": "Nombre de prueba",
+      "body": "Notas de prueba",
+      "author": {"login": "persona-de-prueba"}
+    }
+  },
+  "/repos/ejemplo/taller-copias/releases/latest": {
+    "estado": 404,
+    "cuerpo": null
+  },
+  "/repos/ejemplo/taller-copias": {
+    "estado": 200,
+    "cuerpo": {
+      "full_name": "ejemplo/taller-copias",
+      "owner": {"login": "persona-de-prueba"}
+    }
+  }
+}
