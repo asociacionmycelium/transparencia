@@ -147,10 +147,10 @@ Con `<meta http-equiv>` en la página se perdería casi todo: HSTS no vale en un
 
 ## Regeneración
 
-Lo que sale de `documentos` (D38) no pasa por `main` ni por una release: lo publica el workflow `contenido` (`.github/workflows/contenido.yml`) en su propia imagen, `ghcr.io/asociacionmycelium/transparencia-contenido`. Se ejecuta cada 30 minutos y a mano desde Actions, para QA y para prod, uno detrás de otro. Para cada entorno:
+Lo que sale de `documentos` (D38) no pasa por `main` ni por una release: lo publica el workflow `contenido` (`.github/workflows/contenido.yml`) en su propia imagen, `ghcr.io/asociacionmycelium/transparencia-contenido`. Se ejecuta cada 30 minutos y a mano desde Actions, para QA y para prod, uno detrás de otro. Antes, el job `foto` toma la foto de GitHub de la ficha de proyectos y fija el commit de `documentos` (ver «La foto de GitHub»). Para cada entorno:
 
 1. Lee del repositorio GitOps la versión de código que corre allí.
-2. Genera la página con la plantilla y el `genera.py` de esa etiqueta, nunca con los de `main`, y con `documentos` en su último commit.
+2. Genera la página con la plantilla y el `genera.py` de esa etiqueta, nunca con los de `main`, con `documentos` en el commit que fijó el job `foto` y, si la hay, con su foto.
 3. Pasa la puerta de firmas: todos los commits de `documentos` que tocan lo que lee la página, también los de una rama que entró con un merge y el propio merge, y los que enseña la tabla de cambios, tienen que estar firmados por una clave de `firmantes` (los de esa etiqueta). Si alguno no lo está, se para, dice cuáles (los 7 primeros caracteres) y no publica nada.
 4. Si el overlay ya declara ese contenido, acaba sin hacer nada.
 5. Lo prueba como `imagen`: nginx de esa versión en solo lectura y uid 101, con el contenido montado como en el clúster, `comprueba.py` y los tests de la versión.
@@ -178,7 +178,13 @@ python3 -B web/contenido.py genera --github /tmp/proyectos-github.json
 - `genera.py --github <foto>` comprueba la foto contra la ficha y la guarda en la salida como `proyectos-github.json`. Sin `--github`, con un `--github` que no existe o sin ficha, no se para y lo dice. Se para si la foto no cumple el contrato o no cubre la ficha justo.
 - `contenido.py genera --github <foto>` se la pasa al `genera.py` de la versión si la versión la entiende (trae `web/proyectos.py`) y `documentos` tiene la ficha. Entonces la etiqueta del contenido es `<versión>-doc<7>-gh<7>`, y `proyectos-github.json` va en la imagen de contenido para poder regenerar la misma página. nginx no lo sirve. `contenido.sh --publica` comprueba que la etiqueta y la foto cuadran.
 
-Los workflows aún no la toman: los cablea #88.
+**En los workflows (#88).** `contenido`, `release-qa` y `release-prod` empiezan por un job `foto`, con el `GITHUB_TOKEN` de solo lectura (`contents: read` e `issues: read`) y sin ningún secreto del GitOps:
+
+1. Saca `main` de este repositorio y el último commit de `documentos`, y fija ese commit.
+2. Lanza `contenido.py foto`. Si hay foto, la deja como artefacto de la ejecución (un día). Sin ficha, no hay foto ni aviso.
+3. Si la orden falla (un 403, un 429, una épica que no existe), el workflow lo avisa con un `::warning::` y sigue.
+
+El job que genera espera al de la foto, pero sale aunque este falle. Saca `documentos` en el commit que fijó la foto: si la ficha cambiara entre los dos, la foto ya no la cubriría y el generador se pararía. Baja la foto si la hay y solo entonces pasa `--github`. Ese job no llama a la API de GitHub. Sin foto, el contenido sale sin el avance de GitHub y con la etiqueta `<versión>-doc<7>`; la siguiente ejecución con foto lo vuelve a publicar con `-gh<7>`.
 
 ## Pendiente de P-012
 
@@ -222,7 +228,7 @@ python3 web/imagen/comprueba.py http://127.0.0.1:8080 --contenido web/contenido
 
 Se lanza a mano `release-qa` desde Actions, sobre `main`, con la versión (`vX.Y.Z`). No reconstruye nada:
 
-1. Genera el contenido con esa versión y `documentos` en su último commit, y lo prueba con la imagen `sha-<7>` del commit. Las dos cosas se hacen antes de entrar en GHCR, sin ninguna sesión abierta.
+1. Genera el contenido con esa versión, con `documentos` en el commit que fija el job `foto` y con su foto si la hay, y lo prueba con la imagen `sha-<7>` del commit. Las dos cosas se hacen antes de entrar en GHCR, sin ninguna sesión abierta.
 2. Entra en GHCR, comprueba que la imagen `sha-<7>` del commit trae amd64 y arm64, y le pone la etiqueta `vX.Y.Z` en el **mismo digest**.
 3. Publica el contenido y sale de GHCR.
 4. Crea una prerelease `vX.Y.Z` en ese commit.
@@ -246,6 +252,6 @@ Después se lanza a mano `release-prod` desde Actions, sobre `main`, con la mism
 4. La imagen trae amd64 y arm64.
 5. La versión no es anterior a la que corre prod.
 
-Además, genera, prueba y publica el contenido de esa versión (con la puerta de firmas, antes de entrar en GHCR) y escribe los dos digests, código y contenido, en el mismo commit del GitOps. Un entorno nunca sirve la plantilla nueva con contenido viejo, ni al revés. La puerta del APTO sigue mirando solo el digest de código.
+Además, genera, prueba y publica el contenido de esa versión (con la foto y el commit de `documentos` del job `foto`, y con la puerta de firmas, antes de entrar en GHCR) y escribe los dos digests, código y contenido, en el mismo commit del GitOps. Un entorno nunca sirve la plantilla nueva con contenido viejo, ni al revés. La puerta del APTO sigue mirando solo el digest de código.
 
 Usa los mismos secretos y la misma variable que `release-qa`. Prod se sirve en el dominio desde el 01/12/2026, con lo que D33 pedía antes: la página de privacidad (#26) y los logs sin IP (#25).

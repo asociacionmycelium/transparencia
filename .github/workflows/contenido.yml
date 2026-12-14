@@ -8,6 +8,9 @@
 #
 # Sin grupo común con release-qa ni release-prod: una ejecución nueva cancelaría en silencio una
 # release pendiente. Si el push choca con otro commit, se trae, se rebasa y se reintenta una vez.
+#
+# Desde #88, el job foto toma antes la foto de GitHub de la ficha de proyectos (D48) y fija el commit
+# de documentos: los dos entornos generan con esa foto y con ese commit.
 name: contenido
 
 on:
@@ -27,9 +30,59 @@ env:
   CONTENIDO: ghcr.io/asociacionmycelium/transparencia-contenido
 
 jobs:
+  # La foto de GitHub de la ficha de proyectos (D48, #81, #88), en un job aparte: lee la API con un
+  # token de solo lectura y sin ningún secreto del GitOps. Fija el commit de documentos, que es el
+  # mismo con el que genera el job siguiente: si la ficha cambiara entre los dos, la foto ya no la
+  # cubriría y el generador se pararía. Si la foto falla, lo avisa y el contenido sale sin ella.
+  foto:
+    name: foto de GitHub
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read # el estado y los sub-issues de cada épica (D48)
+    outputs:
+      documentos: ${{ steps.documentos.outputs.sha }}
+      foto: ${{ steps.foto.outputs.hay }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main # la orden foto es la de main, no la de la versión
+          path: transparencia
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: asociacionmycelium/documentos
+          path: documentos
+          persist-credentials: false
+      - name: Fija el commit de documentos
+        id: documentos
+        run: echo "sha=$(git -C documentos rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Toma la foto de GitHub
+        id: foto
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MYCELIUM_DOCUMENTOS: ${{ github.workspace }}/documentos
+        run: |
+          set -euo pipefail
+          python3 -B transparencia/web/contenido.py foto --salida "$RUNNER_TEMP/foto/proyectos-github.json"
+          if [ -f "$RUNNER_TEMP/foto/proyectos-github.json" ]; then echo "hay=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Sin foto
+        if: steps.foto.outcome == 'failure'
+        run: echo "::warning::no se ha podido tomar la foto de GitHub; el contenido sale sin el avance de GitHub"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.foto.outputs.hay == 'true'
+        with:
+          name: proyectos-github
+          path: ${{ runner.temp }}/foto/proyectos-github.json
+          if-no-files-found: error
+          retention-days: 1
+
   publica:
     name: contenido a ${{ matrix.entorno }}
     runs-on: ubuntu-latest
+    needs: foto
+    if: ${{ !cancelled() }} # sin foto, el contenido sale igual
     permissions:
       contents: read
       packages: write
@@ -66,19 +119,32 @@ jobs:
           ref: ${{ env.VERSION }}
           path: codigo
           persist-credentials: false
+      # El mismo commit de documentos con el que se tomó la foto. Si el job de la foto no llegó a
+      # fijarlo, la salida va vacía y saca la rama por defecto, sin foto.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: asociacionmycelium/documentos
+          ref: ${{ needs.foto.outputs.documentos }}
           path: documentos
           fetch-depth: 0
           persist-credentials: false
+      - name: Foto de GitHub
+        if: needs.foto.outputs.foto == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: proyectos-github
+          path: ${{ runner.temp }}/foto
       - name: Genera con la plantilla de la versión y pasa la puerta de firmas
         id: genera
         env:
           MYCELIUM_DOCUMENTOS: ${{ github.workspace }}/documentos
-        run: >-
-          python3 -B transparencia/web/contenido.py genera --codigo codigo --version "$VERSION"
-          --salida "$RUNNER_TEMP/contenido" --overlay "$OVERLAY" --entorno "$ENTORNO"
+          FOTO: ${{ runner.temp }}/foto/proyectos-github.json
+        run: |
+          set -euo pipefail
+          github=()
+          if [ -f "$FOTO" ]; then github=(--github "$FOTO"); fi
+          python3 -B transparencia/web/contenido.py genera --codigo codigo --version "$VERSION" \
+            --salida "$RUNNER_TEMP/contenido" --overlay "$OVERLAY" --entorno "$ENTORNO" "${github[@]}"
       - name: Prueba el contenido con la imagen de código del entorno
         if: steps.genera.outputs.publica == 'true'
         env:
