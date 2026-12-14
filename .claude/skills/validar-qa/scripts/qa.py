@@ -45,6 +45,7 @@ import tempfile
 import urllib.parse
 import urllib.request
 import zlib
+from html import unescape
 
 sys.dont_write_bytecode = True
 RAIZ = pathlib.Path(__file__).resolve().parents[4]
@@ -401,7 +402,86 @@ def contenido(url, commit, canal):
     noindex = re.search(r"<meta\s+name=\"robots\"\s+content=\"[^\"]*noindex", html) is not None
     caso("C4", noindex or hay_privacidad, "lleva `noindex` (D33: hasta que esté la página de privacidad, #26)" if noindex
          else ("sin `noindex`, y hay página de privacidad" if hay_privacidad else "sin `noindex` y sin página de privacidad (D33)"))
+    caso_proyectos(html, commit, canal)
     return generado
+
+
+FICHA = "datos/proyectos.json"   # la ficha de proyectos, en documentos (D48)
+AVANCE = re.compile(r'<span class="avance">(.*?)</span>', re.S)
+
+
+def proyectos_servidos(html, ficha, foto):
+    """C6: lo que enseña la sección «Proyectos» frente a la ficha y la foto de GitHub (D48, #86).
+    Devuelve lo que no cuadra; vacío si cuadra todo."""
+    m = re.search(r'<section id="proyectos">(.*?)</section>', html, re.S)
+    if not m:
+        return ["no hay sección `#proyectos`"]
+    s, mal = m.group(1), []
+    if not re.search(r'<div class="hueco" hidden><!--[^\n]*#84', s):
+        mal.append("falta el hueco oculto del coste y las horas (#84)")
+    if 'class="menor llega"' not in s:
+        mal.append("falta «Llega cuando»")
+    articulos = re.findall(r'<article class="proyecto" id="proyecto-([^"]+)">(.*?)</article>', s, re.S)
+    if ficha is None:
+        if articulos:
+            mal.append(f"sin ficha, y enseña {len(articulos)} proyecto(s)")
+        return mal
+    if foto is None and "los hitos salen sin su avance" not in s:
+        mal.append("sin foto, y no dice que los hitos salen sin su avance")
+    ids, esperados = [unescape(i) for i, _ in articulos], [p["id"] for p in ficha["proyectos"]]
+    if ids != esperados:
+        return mal + [f"proyectos `{ids}`, y la ficha dice `{esperados}`"]
+    for (pid, cuerpo), p in zip(articulos, ficha["proyectos"]):
+        lis = re.findall(r'<li class="(alcanzado|abierto)">(.*?)</li>', cuerpo, re.S)
+        vistos = []
+        for clase, li in lis:
+            ref = re.search(r'<a class="ref" href="https://github\.com/([^/"]+/[^/"]+)/issues/(\d+)"', li)
+            vistos.append((f"{ref.group(1)}#{ref.group(2)}" if ref else "?", clase == "alcanzado"))
+        hitos = [(h["referencia"], h["alcanzado"]) for h in p["hitos"]]
+        if vistos != hitos:
+            mal.append(f"{pid}: hitos `{vistos}`, y la ficha dice `{hitos}`")
+            continue
+        for (clase, li), (ref, alcanzado) in zip(lis, hitos):
+            a = AVANCE.search(li)
+            texto = re.sub(r"<[^>]+>", "", a.group(1)).strip() if a else None
+            if alcanzado:
+                bien = texto is not None and re.fullmatch(r"(Hecho|Marcado como hecho) el .+", texto) is not None
+            elif foto is None:
+                bien = texto is None
+            else:
+                e = foto["epicas"].get(ref, {})
+                hechas, total = e.get("hechas"), e.get("total")
+                quiere = ("Sin empezar" if total == 0 else
+                          f"{hechas} de 1 parte hecha" if total == 1 else f"{hechas} de {total} partes hechas")
+                bien = texto == quiere
+            if not bien:
+                mal.append(f"{pid}: el avance de {ref} dice «{texto or 'nada'}»")
+    return mal
+
+
+def caso_proyectos(html, commit, canal):
+    """C6: la sección «Proyectos» enseña la ficha de documentos del commit de F0h y la foto del contenido."""
+    if not canal:
+        caso("C6", None, "no aplica: versión anterior al canal de contenido")
+        return
+    try:
+        sh("git", "cat-file", "-e", f"{commit}:web/proyectos.py")
+    except RuntimeError:
+        caso("C6", None, "versión anterior a la sección «Proyectos» (D48)")
+        return
+    if not (DOCUMENTOS / ".git").exists():
+        caso("C6", None, "no ejercido: falta el repositorio documentos al lado de este (o MYCELIUM_DOCUMENTOS)")
+        return
+    r = subprocess.run(["git", "-C", str(DOCUMENTOS), "show", f"{canal['documentos']}:{FICHA}"], capture_output=True)
+    ficha = json.loads(r.stdout) if r.returncode == 0 else None
+    foto = json.loads(canal["foto"]) if canal.get("foto") is not None else None
+    mal = proyectos_servidos(html, ficha, foto)
+    if ficha is None:
+        que = "sin ficha en documentos: la sección sale con su hueco y su «Llega cuando», sin proyectos"
+    else:
+        que = (f"{len(ficha['proyectos'])} proyecto(s) y sus hitos en el orden de la ficha, "
+               + ("con el avance de la foto de GitHub" if foto else "sin foto y sin avance") + ", con el hueco de #84")
+    caso("C6", not mal, que if not mal else "no cuadra: " + "; ".join(mal))
 
 
 def contenido_generado(url, commit, canal):

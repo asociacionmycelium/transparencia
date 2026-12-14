@@ -34,6 +34,7 @@ Un caso ✖ es **P0** salvo que la columna diga otra cosa.
 | C3 | Auto | Sin `<script>`, `<style>`, `style=` ni manejadores `on…=` (D26 y la CSP de #12) |
 | C4 | Auto | Lleva `noindex` mientras no exista la página de privacidad (D33, #26) |
 | C5 | Auto | **Contenido (D38).** Lo servido en `/`, `/index.html`, `/privacidad.html` y `/tarjeta.png` es lo que genera el `genera.py` **de la etiqueta** con `documentos` en el commit de F0h y, si el contenido lleva la foto de GitHub, con ella (`genera.py --github`): el HTML byte a byte y la tarjeta por sus píxeles (otra versión de zlib comprime distinto). Necesita el repositorio `documentos` al lado de este, o `MYCELIUM_DOCUMENTOS`; sin él, «—» y NO CONCLUYENTE |
+| C6 | Auto | **Proyectos (D48, #86, #88).** La sección `#proyectos` servida cuadra con la ficha `datos/proyectos.json` de `documentos` en el commit de F0h y con la foto de GitHub del contenido. Sin ficha: sale sin proyectos, con su hueco oculto de #84 y su «Llega cuando». Con ficha: un `article.proyecto` por proyecto y sus hitos, en el orden de la ficha y con su clase (`alcanzado` o `abierto`); cada alcanzado dice «Hecho el …» o «Marcado como hecho el …»; con foto, cada abierto lleva lo hecho de su épica («N de M partes hechas» o «Sin empezar»); sin foto, lo dice y los abiertos van sin avance. En una versión sin `web/proyectos.py` sale «—» |
 
 ## Logs y privacidad (#25)
 

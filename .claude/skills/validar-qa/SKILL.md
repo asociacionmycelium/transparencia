@@ -28,7 +28,7 @@ release, cada vez que cambia `documentos`.
 - **El veredicto es del código.** Un cambio posterior de contenido no invalida el APTO de una
   versión: lo publica el canal de contenido con su puerta de firmas, y `release-prod` sigue mirando
   solo el digest de código. El informe dice qué commit de `documentos` se validó.
-- **Hace falta `documentos`** al lado de este repositorio (o en `MYCELIUM_DOCUMENTOS`), para C5.
+- **Hace falta `documentos`** al lado de este repositorio (o en `MYCELIUM_DOCUMENTOS`), para C5 y C6.
 
 ## Antes de empezar
 
