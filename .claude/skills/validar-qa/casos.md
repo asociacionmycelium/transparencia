@@ -81,3 +81,18 @@ async () => { await document.fonts.ready; return {
 | Id | Quién | Qué se comprueba |
 |---|---|---|
 | H1 | Persona | En **Firefox** de escritorio (el soporte que se mira en este proyecto): la página se ve bien y la red de filamentos crece al desplazarse. La sesión le pide a la persona que lo mire, por el port-forward, y anota su respuesta. Sin respuesta, el frente queda sin ejercer: NO CONCLUYENTE |
+
+## Prod (tras release-prod)
+
+No es parte de `/validar-qa`: lo lanza el job `comprobar` de `release-prod` al acabar, con
+`qa.py vX.Y.Z --prod --contenido <etiqueta>`, sin clúster ni credenciales. Espera hasta 20 minutos a
+que la dirección pública de prod sirva en `/` lo que genera la versión con el contenido que acaba de
+publicar (ArgoCD tarda unos minutos). Después pasa por esa dirección, con los mismos ids, los casos
+que se ven desde fuera: **C1–C6 y B1–B3**. Sin Fase 0, servidor, logs, B4, navegador ni persona.
+
+Escribe `prod-report.md`, que sube como asset de la release vX.Y.Z: la línea `**Veredicto: …**` y la
+tabla de frentes, con un caso por fila. APTO si los nueve salen ✔, NO APTO con un ✖ y NO
+CONCLUYENTE si alguno queda sin ejercer (prod no llegó a servir la versión, o Cloudflare retó al
+equipo que comprueba). El flujo lo lee para marcar las casillas de «Post-despliegue» que citan
+casos («C5 y C6 de validar-qa»). Si el contenido cambia mientras espera (D49, un push a
+`documentos`), prod ya no sirve lo esperado y sale NO CONCLUYENTE: la casilla se pregunta a mano.
