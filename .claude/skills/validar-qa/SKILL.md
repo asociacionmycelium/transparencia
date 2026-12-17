@@ -151,7 +151,8 @@ No hay cuarta opción. **Un frente que no se pudo ejercer no cuenta como aprobad
 
 ## Qué no hacer
 
-- **No validar contra prod.** QA es `transparencia-qa`; el script no sabe de otro namespace.
+- **No validar contra prod.** QA es `transparencia-qa`; el script no sabe de otro namespace. A prod
+  la mira `release-prod` al acabar, desde fuera (`qa.py --prod`, ver «Prod» en `casos.md`).
 - **No escribir en QA** más que la petición de prueba de L1. No se reinician pods ni se toca ArgoCD:
   si algo hay que arreglar en el clúster, es un hallazgo.
 - **No escribir la dirección de QA en la red local, nodos, el repositorio de despliegue ni la orden de

@@ -24,6 +24,14 @@ con qué commit de documentos se generó; C5 lo genera de nuevo con el genera.py
 lo compara con lo servido. Necesita el repositorio documentos al lado de este (o en
 MYCELIUM_DOCUMENTOS). Una versión anterior al canal (sin web/contenido.py) se valida como antes.
 
+Prod (`--prod`, lo lanza el job `comprobar` de release-prod): sin clúster ni credenciales, solo la
+dirección pública. Lee de GHCR la imagen de contenido que release-prod acaba de publicar
+(`--contenido`, su etiqueta), genera con ella lo que prod tiene que servir y espera a que `/` lo
+sirva (ArgoCD tarda unos minutos). Después pasa por la dirección pública los casos que se ven desde
+fuera (`CASOS_PROD`: C1–C6 y B1–B3) y escribe el informe de prod (`--informe`), con el mismo formato
+que el de QA: la línea del veredicto y la tabla de frentes, un caso por fila. El flujo lo lee para
+marcar las casillas de «Post-despliegue» que citan casos.
+
 Escribe una línea por caso, `ID ✔|✖|— texto`, y al final un resumen. Sale con 0 si no hay ningún
 ✖ y con 1 si lo hay. Lo que sale aquí va al informe tal cual: no imprime direcciones de la red
 local, nombres de nodo ni nada del repositorio de despliegue.
@@ -63,6 +71,7 @@ APP = "transparencia-qa"
 DEPLOY = "transparencia-web"
 PUBLICA = "https://qa.asociacionmycelium.org"   # D40: QA detrás de Cloudflare, como prod
 NAVEGADOR = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+UA = "validar-qa"   # el User-Agent de `pedir`; en prod, el de NAVEGADOR (todo va por Cloudflare)
 
 resultados = []  # (id, estado, texto)
 
@@ -200,7 +209,7 @@ def pixeles_png(datos):
 def pedir(base, ruta, cabeceras=None):
     u = urllib.parse.urlsplit(base)
     c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.netloc, timeout=10)
-    c.request("GET", ruta, headers={"User-Agent": "validar-qa", **(cabeceras or {})})
+    c.request("GET", ruta, headers={"User-Agent": UA, **(cabeceras or {})})
     r = c.getresponse()
     cuerpo = r.read()
     c.close()
@@ -484,13 +493,11 @@ def caso_proyectos(html, commit, canal):
     caso("C6", not mal, que if not mal else "no cuadra: " + "; ".join(mal))
 
 
-def contenido_generado(url, commit, canal):
-    """C5: lo servido es lo que genera el genera.py de la etiqueta con documentos en el commit de F0h
-    y, si el contenido la lleva, con su foto de GitHub (genera.py --github)."""
+def genera_contenido(commit, canal):
+    """Lo que genera el genera.py de la etiqueta con documentos en el commit del canal y, si el
+    contenido la lleva, con su foto de GitHub (genera.py --github): ruta servida → bytes. None si
+    el generador falla (el detalle, a stderr)."""
     docs = canal["documentos"]
-    if not (DOCUMENTOS / ".git").exists():
-        caso("C5", None, "no ejercido: falta el repositorio documentos al lado de este (o MYCELIUM_DOCUMENTOS)")
-        return None
     sh("git", "-C", str(DOCUMENTOS), "fetch", "-q", "origin")
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d)
@@ -507,15 +514,27 @@ def contenido_generado(url, commit, canal):
         r = subprocess.run(orden, capture_output=True, text=True, env={**os.environ, "MYCELIUM_DOCUMENTOS": str(doc)})
         if r.returncode != 0:
             print(r.stdout + r.stderr, file=sys.stderr)
-            caso("C5", False, "el genera.py de la etiqueta no pudo generar el contenido; el detalle está en stderr")
             return None
-        distintos, generado = [], {}
-        for ruta, fichero in (("/", "index.html"), *(("/" + f, f) for f in PAGINAS)):
-            esperado = generado[ruta] = (salida / fichero).read_bytes()
-            st, _, cuerpo = pedir(url, ruta)
-            igual = (pixeles_png(cuerpo) == pixeles_png(esperado) is not None) if fichero.endswith(".png") else cuerpo == esperado
-            if st != 200 or not igual:
-                distintos.append(f"{ruta} ({st})")
+        return {ruta: (salida / fichero).read_bytes() for ruta, fichero in (("/", "index.html"), *(("/" + f, f) for f in PAGINAS))}
+
+
+def contenido_generado(url, commit, canal):
+    """C5: lo servido es lo que genera el genera.py de la etiqueta con documentos en el commit de F0h
+    y, si el contenido la lleva, con su foto de GitHub (genera.py --github)."""
+    docs = canal["documentos"]
+    if not (DOCUMENTOS / ".git").exists():
+        caso("C5", None, "no ejercido: falta el repositorio documentos al lado de este (o MYCELIUM_DOCUMENTOS)")
+        return None
+    generado = genera_contenido(commit, canal)
+    if generado is None:
+        caso("C5", False, "el genera.py de la etiqueta no pudo generar el contenido; el detalle está en stderr")
+        return None
+    distintos = []
+    for ruta, esperado in generado.items():
+        st, _, cuerpo = pedir(url, ruta)
+        igual = (pixeles_png(cuerpo) == pixeles_png(esperado) is not None) if ruta.endswith(".png") else cuerpo == esperado
+        if st != 200 or not igual:
+            distintos.append(f"{ruta} ({st})")
     caso("C5", not distintos, f"lo servido en `/` y {', '.join(PAGINAS)} es lo que genera `genera.py` de `{commit[:7]}` "
          f"con documentos `{docs[:7]}`" + (" y la foto de GitHub del contenido" if canal.get("foto") is not None else "")
          + " (la tarjeta, por sus píxeles)" if not distintos else f"distintos: {distintos}")
@@ -615,7 +634,7 @@ def recursos_distintos(direcciones, pide_borde, de_la_etiqueta):
     return viejos
 
 
-def borde(publica, commit, generado, remoto):
+def borde(publica, commit, generado, remoto, con_b4=True):
     navegador = {"User-Agent": NAVEGADOR}
     try:
         st, _, cuerpo = pedir(publica, "/", navegador)
@@ -624,7 +643,7 @@ def borde(publica, commit, generado, remoto):
         st = None
     if st != 200:
         for cid in ("B1", "B2", "B3"):
-            caso(cid, None, f"no ejercido: la dirección pública de QA no responde 200 ({st})")
+            caso(cid, None, f"no ejercido: la dirección pública no responde 200 ({st})")
     else:
         cab_texto = sh("git", "show", f"{commit}:web/cabeceras")
         sin_transformar = "no-transform" in cab_texto
@@ -671,6 +690,8 @@ def borde(publica, commit, generado, remoto):
              f"el borde da {len(direcciones)} recursos (estilo y fuentes) idénticos a los de `{commit[:7]}`"
              if direcciones and not viejos else (f"el borde da otros: {viejos}"[:400] if viejos else "no encontré el estilo en el HTML"))
     # B4: el reto de Bot Fight Mode, desde un equipo externo
+    if not con_b4:
+        return
     if not remoto:
         caso("B4", None, "no ejercido: el reto se mide desde un equipo externo (`--remoto`)")
         return
@@ -687,17 +708,124 @@ def borde(publica, commit, generado, remoto):
                else f"desde el equipo externo: {estado}, `cf-mitigated: {cab.get('cf-mitigated')}`"))
 
 
+# ── Prod: lo que se ve desde fuera, tras release-prod ───────────────────────────────────────────
+PROD = "https://asociacionmycelium.org"   # D33: la dirección pública de prod, detrás de Cloudflare
+CASOS_PROD = ("C1", "C2", "C3", "C4", "C5", "C6", "B1", "B2", "B3")
+FRENTES = {"C": "Contenido", "B": "Borde"}
+
+
+def canal_publicado(version, etiqueta):
+    """El canal de contenido que release-prod acaba de publicar, leído de GHCR por su etiqueta: el
+    commit de documentos de sus etiquetas OCI y su foto de GitHub. Lo que prod tiene que servir."""
+    if lee_etiqueta_contenido(etiqueta, version) is None:
+        raise RuntimeError(f"la etiqueta de contenido `{etiqueta}` no es de `{version}`")
+    digest = digest_ghcr(etiqueta, CONTENIDO)
+    if digest is None:
+        raise RuntimeError(f"no existe `{etiqueta}` en GHCR")
+    docs = etiquetas_oci(CONTENIDO, digest).get("org.asociacionmycelium.documentos.revision", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", docs):
+        raise RuntimeError(f"`{etiqueta}` no dice con qué commit de documentos se generó")
+    return {"etiqueta": etiqueta, "digest": digest, "documentos": docs, "foto": foto_oci(CONTENIDO, digest)}
+
+
+def espera_prod(pide, esperado, sin_transformar, espera, pausa=30, reloj=None, dormir=None):
+    """Espera a que prod sirva en `/` la página esperada (ArgoCD tarda unos minutos en llevarla).
+    `pide()` devuelve (estado, cabeceras, cuerpo) de `/`. Devuelve (True, texto) cuando la sirve, o
+    (False, por qué no) si Cloudflare reta o se acaba la espera. Un reto no se pasa esperando."""
+    import time
+    reloj, dormir = reloj or time.monotonic, dormir or time.sleep
+    fin, ultimo = reloj() + espera, None
+    while True:
+        try:
+            st, h, cuerpo = pide()
+        except OSError as e:
+            print(f"{type(e).__name__}: {e}", file=sys.stderr)
+            st, h, cuerpo = None, {}, b""
+        if reto(st, h):
+            return False, f"Cloudflare retó a este equipo ({st}, `cf-mitigated: challenge`): desde aquí no se ve prod"
+        if st == 200 and html_publicado(cuerpo, esperado, sin_transformar)[0]:
+            return True, "prod sirve en `/` la página de esta versión"
+        ultimo = st
+        if reloj() >= fin:
+            que = "otra página" if ultimo == 200 else f"un {ultimo}"
+            return False, f"tras {espera // 60} min, prod sigue dando {que} en `/`: no sirve esta versión"
+        dormir(pausa)
+
+
+def veredicto_prod(res):
+    """NO APTO con un ✖ en un caso de prod; APTO si todos salen ✔; si no, NO CONCLUYENTE. Un ERR
+    (no se pudo ejercer) no dice nada de prod: deja NO CONCLUYENTE, no NO APTO."""
+    estados = {c: e for c, e, _ in res}
+    if any(estados.get(c) == "✖" for c in CASOS_PROD):
+        return "NO APTO"
+    return "APTO" if all(estados.get(c) == "✔" for c in CASOS_PROD) else "NO CONCLUYENTE"
+
+
+def informe_prod(version, res, datos, fecha):
+    """El informe de prod: el formato del de QA (la línea del veredicto y la tabla de frentes), con un
+    caso por fila para que se lea sin ambigüedad cuál pasó. Va público, como asset de la release."""
+    filas = "".join(f"| {FRENTES.get(c[0], 'Error')} | {c} | "
+                    f"{int(e == '✔')} | {int(e == '✖')} | {int(e == '—')} |\n" for c, e, _ in res)
+    salida = "".join(f"{c} {e} {t}\n" for c, e, t in res)
+    return (f"# Comprobación de prod — {version}\n\n**Veredicto: {veredicto_prod(res)}**\n\n"
+            "<!-- La escribe el job `comprobar` de release-prod (qa.py --prod), solo con la dirección pública. -->\n\n"
+            f"| | |\n|---|---|\n| Comprobado el | {fecha} |\n| Dirección | {datos['publica']} |\n"
+            f"| Contenido | `{CONTENIDO}:{datos['etiqueta']}` · digest `{datos.get('digest') or '?'}` · "
+            f"documentos `{(datos.get('documentos') or '?')[:7]}` |\n| Espera | {datos['espera']} |\n\n"
+            "## Casos\n\n| Frente | Casos | ✔ | ✖ | No ejercidos |\n|--------|------:|--:|--:|-------------:|\n"
+            f"{filas}\n```\n{salida}```\n")
+
+
+def prod(version, publica, etiqueta, espera):
+    """C1–C6 y B1–B3 por la dirección pública de prod, cuando sirve esta versión. Devuelve los datos
+    de la cabecera del informe."""
+    global UA
+    UA = NAVEGADOR   # todo va por Cloudflare, con Bot Fight Mode (D33)
+    datos = {"publica": publica, "etiqueta": etiqueta, "espera": "no llegó a esperar"}
+    sh("git", "fetch", "-q", "--tags", "origin")
+    commit = sh("git", "rev-list", "-n1", version).strip()
+    canal = canal_publicado(version, etiqueta)
+    datos.update(canal)
+    if not (DOCUMENTOS / ".git").exists():
+        raise RuntimeError("falta el repositorio documentos al lado de este (o MYCELIUM_DOCUMENTOS)")
+    generado = genera_contenido(commit, canal)
+    if generado is None:
+        raise RuntimeError("el genera.py de la etiqueta no pudo generar el contenido; el detalle está en stderr")
+    sin_transformar = "no-transform" in sh("git", "show", f"{commit}:web/cabeceras")
+    sirve, texto = espera_prod(lambda: pedir(publica, "/"), generado["/"], sin_transformar, espera)
+    datos["espera"] = texto
+    print(texto, flush=True)
+    if not sirve:
+        for cid in CASOS_PROD:
+            caso(cid, None, f"no ejercido: {texto}")
+        return datos
+    generado = contenido(publica, commit, canal)
+    borde(publica, commit, generado, None, con_b4=False)
+    return datos
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("version")
-    p.add_argument("--url", required=True, help="QA tal como se sirve (port-forward)")
+    p.add_argument("--url", help="QA tal como se sirve (port-forward); sin --prod, obligatoria")
     p.add_argument("--publica", default=PUBLICA, help="dirección pública de QA, detrás de Cloudflare (D40)")
     p.add_argument("--remoto", default=None,
                    help="orden que lanza en un equipo externo la orden de curl que recibe como último argumento (B4)")
     p.add_argument("--solo-fase0", action="store_true")
+    p.add_argument("--prod", nargs="?", const=PROD, default=None,
+                   help=f"comprueba prod por su dirección pública (por defecto {PROD}), tras release-prod")
+    p.add_argument("--contenido", help="con --prod: la etiqueta de contenido que publicó release-prod")
+    p.add_argument("--espera", type=int, default=1200, help="con --prod: segundos que espera a que prod sirva la versión")
+    p.add_argument("--informe", help="con --prod: dónde escribe el informe de prod")
     a = p.parse_args()
     if not re.fullmatch(r"v\d+\.\d+\.\d+", a.version):
         sys.exit("versión no válida (vX.Y.Z)")
+    if a.prod:
+        if not a.contenido:
+            sys.exit("--prod necesita --contenido (la etiqueta que publicó release-prod)")
+        sys.exit(main_prod(a))
+    if not a.url:
+        sys.exit("falta --url (QA tal como se sirve)")
     listo = None  # None: la épica no llegó a mirarse
     try:
         f0 = fase0(a.version)
@@ -722,6 +850,25 @@ def main():
     if listo is False:
         print("La épica no deja validar (F0f): como mucho, NO CONCLUYENTE.")
     sys.exit(1 if malos else 0)
+
+
+def main_prod(a):
+    import datetime
+    datos = {"publica": a.prod.rstrip("/"), "etiqueta": a.contenido, "espera": "no llegó a esperar"}
+    try:
+        datos = prod(a.version, a.prod.rstrip("/"), a.contenido, a.espera)
+    except RuntimeError as e:
+        caso("ERR", False, f"no se pudo ejercer: {e}")
+    except Exception as e:  # noqa: BLE001  (nunca un traceback en la salida que va al informe)
+        import traceback
+        traceback.print_exc(file=sys.stderr)
+        caso("ERR", False, f"no se pudo ejercer: {type(e).__name__}; el detalle está en stderr")
+    veredicto = veredicto_prod(resultados)
+    print(f"\n{len(resultados)} casos · prod {a.version}: {veredicto}")
+    if a.informe:
+        fecha = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        pathlib.Path(a.informe).write_text(informe_prod(a.version, resultados, datos, fecha), encoding="utf-8")
+    return 1 if veredicto == "NO APTO" else 0
 
 
 if __name__ == "__main__":

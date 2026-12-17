@@ -14,6 +14,11 @@
 # entrar en GHCR y sin la llave del GitOps, lo publica y lo escribe en el mismo commit que la
 # versión de prod. Desde #88, con la foto de GitHub del job foto y el commit de documentos que fija
 # ese job (D48).
+#
+# Al final, el job `comprobar` mira prod desde fuera, como cualquiera (qa.py --prod): espera a que
+# la dirección pública sirva esta versión, pasa los casos que se ven sin clúster ni credenciales
+# (C1–C6 y B1–B3 de validar-qa) y sube el informe a la release como `prod-report.md`. El flujo lo
+# lee para marcar las casillas de «Post-despliegue» que citan casos. Solo con el bump encendido.
 name: release-prod
 run-name: release-prod ${{ inputs.version }}
 
@@ -95,6 +100,8 @@ jobs:
     permissions:
       contents: read
       packages: write # el contenido en GHCR (D38)
+    outputs:
+      contenido: ${{ steps.publicado.outputs.etiqueta }}
     steps:
       - name: Comprueba la petición
         env:
@@ -246,6 +253,9 @@ jobs:
           CODIGO_SHA: ${{ steps.contenido.outputs.revision }}
           DOCUMENTOS_SHA: ${{ steps.contenido.outputs.documentos }}
         run: bash transparencia/web/imagen/contenido.sh --publica "$RUNNER_TEMP/contenido"
+      - name: Etiqueta del contenido publicado
+        id: publicado
+        run: echo "etiqueta=$ETIQUETA_CONTENIDO" >> "$GITHUB_OUTPUT"
       - name: Sale de GHCR
         if: always()
         run: docker logout ghcr.io
@@ -275,3 +285,61 @@ jobs:
         run: |
           echo "::warning::ENABLE_BUMP no vale 'true': la puerta pasó, pero prod no se ha tocado"
           printf '\n⚠️ **prod sin tocar**: ENABLE_BUMP no vale true\n' >> "$GITHUB_STEP_SUMMARY"
+
+  # La prueba de prod la hace quien despliega, y deja rastro: el informe de prod, con el formato del
+  # de QA. Sin la llave del GitOps ni GHCR con escritura: lee la dirección pública y GHCR sin sesión.
+  # Su único permiso de escritura es el de subir el informe a la release.
+  comprobar:
+    name: comprobar prod
+    runs-on: ubuntu-latest
+    needs: puerta
+    if: ${{ !cancelled() && needs.puerta.result == 'success' && vars.ENABLE_BUMP == 'true' }}
+    timeout-minutes: 30
+    permissions:
+      contents: write # sube prod-report.md a la release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main # qa.py de main, como validar-qa; el código de la versión lo lee por su etiqueta
+          path: transparencia
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: asociacionmycelium/documentos
+          path: documentos
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Comprueba prod desde fuera
+        id: comprueba
+        env:
+          VERSION: ${{ inputs.version }}
+          ETIQUETA: ${{ needs.puerta.outputs.contenido }}
+          MYCELIUM_DOCUMENTOS: ${{ github.workspace }}/documentos
+        run: |
+          set -euo pipefail
+          rc=0
+          python3 -B transparencia/.claude/skills/validar-qa/scripts/qa.py "$VERSION" --prod \
+            --contenido "$ETIQUETA" --informe "$RUNNER_TEMP/prod-report.md" || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          linea=$(grep -m1 '^\*\*Veredicto:' "$RUNNER_TEMP/prod-report.md" || true)
+          printf '\n## Comprobación de prod\n\n%s\n' "${linea:-sin informe}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$linea" = '**Veredicto: NO CONCLUYENTE**' ]; then
+            echo "::warning::la comprobación de prod no concluye: el flujo preguntará las casillas a mano"
+          fi
+      - name: Sube el informe a la release
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "$RUNNER_TEMP/prod-report.md" ]; then
+            echo "::error::qa.py no escribió el informe de prod"; exit 1
+          fi
+          gh release upload "$VERSION" "$RUNNER_TEMP/prod-report.md" --clobber -R "$GITHUB_REPOSITORY"
+      - name: Prod no lo da por bueno
+        if: steps.comprueba.outputs.rc != '0'
+        run: |
+          echo "::error::la comprobación de prod tiene algún ✖: está en prod-report.md de la release"
+          exit 1
