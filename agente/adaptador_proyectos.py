@@ -227,10 +227,11 @@ def configura(entorno=os.environ):
 # ---------- Orden ----------
 
 def _escribe_fichero(destino, texto):
-    """Escribe en un temporal del mismo directorio y lo cambia de golpe."""
+    """Crea la carpeta si no existe, escribe en un temporal del mismo directorio y lo cambia de golpe."""
     destino = Path(destino)
     temporal = None
     try:
+        destino.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="", dir=destino.parent,
                                          prefix=f".{destino.name}.", suffix=".tmp",
                                          delete=False) as f:
