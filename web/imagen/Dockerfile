@@ -10,7 +10,7 @@
 
 # La configuración de nginx se genera en la arquitectura de quien construye: así la etapa final no
 # tiene ningún RUN y la variante arm64 no necesita emulación.
-FROM --platform=$BUILDPLATFORM python:3.15-alpine3.24@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd AS conf
+FROM --platform=$BUILDPLATFORM python:3.15-alpine3.24@sha256:8dd93c7c85ffa0a934cdbc771f47a0ed90866abb0a0a06ecc3a158764db1d9f1 AS conf
 WORKDIR /w
 COPY cabeceras imagen/nginx.py ./
 RUN python3 -I nginx.py --cabeceras cabeceras --salida nginx.conf
