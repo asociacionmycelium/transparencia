@@ -137,6 +137,15 @@ def test_un_hito_sin_referencia_para_el_adaptador(datos, tmp_path, capsys):
     assert list(tmp_path.iterdir()) == []
 
 
+def test_si_para_no_crea_la_carpeta_de_salida(datos, tmp_path, capsys):
+    datos = copy.deepcopy(datos)
+    hito = next(h for h in datos["project.milestone"] if h["name"] == "Primera versión (agenda#3)")
+    hito["name"] = "Primera versión"
+    assert a.main(["--salida", str(tmp_path / "datos" / "f.json")], llama=OdooFalso(datos)) == 1
+    assert "ERROR:" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_un_proyecto_publico_sin_etapa_para(datos):
     datos = copy.deepcopy(datos)
     next(p for p in datos["project.project"] if p["name"] == "Biblioteca de semillas")["stage_id"] = False
@@ -165,6 +174,13 @@ def test_dos_pasadas_dan_el_mismo_fichero(datos, tmp_path):
     al_reves["project.milestone"].reverse()
     assert a.main(["--salida", str(tres)], llama=OdooFalso(al_reves)) == 0
     assert tres.read_bytes() == uno.read_bytes()
+
+
+def test_crea_la_carpeta_de_salida_si_no_existe(datos, tmp_path):
+    salida = tmp_path / "datos" / "sub" / "f.json"
+    assert a.main(["--salida", str(salida)], llama=OdooFalso(datos)) == 0
+    assert salida.read_bytes() == ESPERADA.read_bytes()
+    assert sorted(p.name for p in salida.parent.iterdir()) == ["f.json"]
 
 
 # ---------- Transporte (sin red) ----------

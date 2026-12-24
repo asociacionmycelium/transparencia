@@ -39,6 +39,8 @@ python3 docs/proyectos/proyectos_ejemplo.py ../documentos/datos/proyectos.json
 
 Sin `--salida`, la ficha sale por la salida estándar.
 
+Si la carpeta de `--salida` no existe, la crea.
+
 Con los mismos datos en el sistema contable sale el mismo fichero, así que no hay commit nuevo en `documentos` si nada cambió.
 
 ## Cuándo se para
