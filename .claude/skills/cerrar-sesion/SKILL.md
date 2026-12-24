@@ -70,17 +70,21 @@ done
 
 ```bash
 for r in "$TRANSP" "$DOCS"; do
-  echo "== $r"; git -C "$r" status -sb; git -C "$r" push origin main
+  echo "== $r"; git -C "$r" status -sb
 done
+# En cada repositorio con cambios, desde su rama:
+#   git push -u origin <rama>; gh pr create --base main --head <rama> --title … --body …
+#   gh pr checks <rama> --watch; gh pr merge <rama> --squash
+#   git switch main; git pull --ff-only
 for r in transparencia documentos; do
   gh run list -R asociacionmycelium/$r --limit 1 --json headSha,conclusion,status \
     --jq '.[] | "\(.headSha[0:7]) \(.status) \(.conclusion)"'
 done
 ```
 
-- Los dos terminan **limpios, en `main` y sin `[ahead N]`**. Se trabaja directamente sobre `main`: commits pequeños y firmados, con mensajes en español y, como atribución, solo `Co-Authored-By` (nunca la línea `Claude-Session:`, D47).
+- Los dos terminan **limpios, en `main` y sin `[ahead N]`**. Los cambios entran por pull request con squash (D50): el ruleset no admite el push directo a `main`. Si pide una aprobación, se le dice a la persona. En `documentos`, todos los commits de la rama van firmados, el asunto del squash acaba en `(#N)` y no se usa «Update branch»: si no, la puerta de firmas para el contenido. Commits pequeños y firmados, con mensajes en español y, como atribución, solo `Co-Authored-By` (nunca la línea `Claude-Session:`, D47).
 - El CI `guardia` del último commit está en `success` en los dos. Si está en marcha, espera con `gh run watch <id> --exit-status`.
-- Si hay PRs de Dependabot abiertas (`gh pr list -R asociacionmycelium/<repo>`), díselo a la persona: actualizan acciones fijadas por SHA y se pueden mezclar desde la web, porque GitHub firma esos commits.
+- Si hay PRs de Dependabot abiertas (`gh pr list -R asociacionmycelium/<repo>`), díselo a la persona: actualizan acciones fijadas por SHA. Las de `transparencia` se pueden unir desde la web. Las de `documentos` **no**: sus commits no los firma una clave de `firmantes` y pararían el contenido (D50, #102); se rehacen en una rama firmada.
 
 ## 5. Salud de la organización en GitHub
 
@@ -92,7 +96,7 @@ for r in transparencia documentos; do
 done
 ```
 
-Esperado: 2FA obligatoria; los miembros no pueden crear, borrar ni cambiar la visibilidad de repositorios; en `main` las reglas `deletion, non_fast_forward, required_linear_history, required_signatures`. Si algo ha cambiado sin que se haya decidido, avisa. Lo que este token no puede leer (Actions, tokens personales, apps OAuth) solo se comprueba en la web.
+Esperado: 2FA obligatoria; los miembros no pueden crear, borrar ni cambiar la visibilidad de repositorios; en `main` las reglas `pull_request, deletion, non_fast_forward, required_linear_history, required_signatures`. Si algo ha cambiado sin que se haya decidido, avisa. Lo que este token no puede leer (Actions, tokens personales, apps OAuth) solo se comprueba en la web.
 
 ## 6. Grafo de código (cuando haya código)
 

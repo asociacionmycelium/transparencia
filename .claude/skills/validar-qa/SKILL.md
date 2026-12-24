@@ -128,8 +128,8 @@ CONCLUYENTE: no se da por mirado.
    en stdout ya viene sin eso, y se copia tal cual. Lo de stderr (el detalle de un error) **no** se
    copia: puede llevar la dirección del clúster o rutas locales.
 3. **Publícalo** como cualquier otro cambio: `scripts/guardia.sh`, el subagente
-   `revisor-publicacion` sobre el rango, commit firmado en `main` y push. Es la autoridad: lo que
-   lee `release-prod`.
+   `revisor-publicacion` sobre el rango, commit firmado en una rama y pull request con squash (D50).
+   En `main` es la autoridad: lo que lee `release-prod`.
 4. **Si es APTO**, baja el flag de prerelease: `gh release edit vX.Y.Z -R asociacionmycelium/transparencia --prerelease=false`.
    Es la señal, no la autoridad: el flag lo cambia cualquiera y no deja rastro en git.
 5. **Si es NO APTO**, cada P0 va a la épica de **esa** versión (la de F0f), nunca a la siguiente:
