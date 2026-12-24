@@ -46,12 +46,32 @@ Una clave no se borra nunca. Para dejar de reconocerla se añade a su línea `va
 
 **Límite.** Si una clave se compromete, `valid-before` no basta: la fecha del commit la pone quien firma, y quien tenga la clave puede firmar con una fecha anterior a la retirada.
 
+### El squash de un pull request
+
+En `documentos` los cambios entran por pull request con squash, y ese commit lo firma GitHub, no quien hizo el cambio. Esa firma solo dice que alguien con permiso lo unió, así que la clave de GitHub no está en `firmantes`. `firmas.py` da por bueno un squash si se cumplen las tres:
+
+1. Su asunto acaba en `(#N)`, el número de su pull request, como lo pone GitHub.
+2. Todos los commits de ese pull request están firmados por una clave de `firmantes`.
+3. Su contenido es, byte a byte, el de unir esos commits al commit anterior de `main`.
+
+Los commits del pull request se piden a GitHub (`refs/pull/N/head`), sin credenciales. Por eso generar la página necesita red: sin ella el generador se para, para no decir «No comprobada» de un cambio bien firmado.
+
+Al unir un pull request en `documentos`:
+
+- **Deja el `(#N)` al final del asunto**, y firma todos los commits de la rama.
+- **No pulses «Update branch»**: añade a la rama un commit que firma GitHub. Si la rama se ha quedado atrás, ponla al día en local, con commits firmados.
+
+Un squash que no cumple para el contenido, y no se arregla con otro commit, porque el historial de `main` no se reescribe. Mira las firmas de la rama antes de unirla.
+
+**Límite.** El asunto del squash, que sale en la tabla de cambios, solo lo firma GitHub: se comprueba el contenido del cambio, no su mensaje.
+
 ## Qué hay aquí
 
 | Fichero | Qué es |
 |---|---|
 | `genera.py` | Lee las fuentes y escribe la página (lo que hay entre `<!--G:…-->`) en `contenido/`, o en `--salida`. En `publico/` deja la plantilla con las marcas vacías |
 | `contenido.py` | La lógica del canal de contenido (D38): genera con la versión de un entorno, pasa la puerta de firmas y lee y escribe el overlay. Sin argumentos de versión, es el modo local de «qué cambiaría». Lo lanzan los workflows `contenido`, `release-qa` y `release-prod` (ver «Regeneración»). También toma la foto de GitHub de la sección «Proyectos» (`contenido.py foto`, D48; ver «La foto de GitHub») |
+| `firmas.py` | Qué cambios de `documentos` valen como firmados, también el squash de un pull request. Lo usan la tabla de `genera.py` y la puerta de `contenido.py` (ver «El squash de un pull request») |
 | `proyectos.py` | El contrato de la sección «Proyectos» (D48): la forma de la ficha y de la foto de GitHub, y su cruce. Es copia literal de la parte de lectura de `docs/proyectos/proyectos_ejemplo.py`, porque la página se regenera solo con `web/`; un test comprueba que no se separan |
 | `contenido/` | Lo que escribe `genera.py`: `index.html`, `privacidad.html` y `tarjeta.png`, y la foto de GitHub (`proyectos-github.json`) si se le pasa con `--github`. No se versiona |
 | `cabeceras` | Las cabeceras HTTP de la página, en formato `_headers`. El servidor de la imagen (#15) las toma de aquí. No se despliega |
@@ -118,6 +138,8 @@ Sin `uv`, con un entorno virtual y las versiones fijadas con hash que usa el CI:
 
 Usan fuentes de ejemplo propias (`tests/fuentes/`), sin el repositorio `documentos`, y escriben sobre una copia de `publico/` en un directorio temporal: aquí no tocan nada. La página generada se lee de la copia del contenido, no de `publico/`. Si un test escribe en el `publico/` de aquí, la batería falla al terminar y dice qué ficheros han cambiado. Comprueban que cada seta tiene su brote y que la red para si falta uno, que ninguna rama empieza a crecer antes de que su madre llegue, que con la misma semilla la red sale igual y que con las mismas fuentes la página no cambia al regenerar.
 
+`tests/test_firmas.py` prueba `firmas.py` sin red: qué squash pasa la puerta y cuáles no (un commit de la rama sin firmar o de otra clave, contenido de más, el número de otro pull request).
+
 `tests/test_contenido.py` prueba `contenido.py` (la puerta de firmas con un `documentos` de prueba firmado con una clave temporal, `valid-before`, la etiqueta, «sin cambios», `lee` y `escribe`) y que `contenido.sh --solo-prueba` se niega con una sesión de GHCR abierta. `tests/test_imagen.py` prueba la configuración de nginx, que las dos imágenes comparten base y `comprueba.py --contenido`.
 
 `tests/test_foto.py` prueba `contenido.py foto` sin red, con respuestas de GitHub inventadas (`tests/github/respuestas.json`); la foto que sale es la de prueba, `tests/github/foto.json`. `tests/test_pagina_github.py` prueba `genera.py --github`: con la misma ficha y la misma foto, la página sale igual, y sin foto o sin ficha no se para. `tests/test_pagina_proyectos.py` prueba la sección pintada: el orden de los proyectos, la referencia corta o completa, las fechas de los hitos, el trazo que crece y las variantes sin ficha, sin foto y sin proyectos (#86).
@@ -152,7 +174,7 @@ Lo que sale de `documentos` (D38) no pasa por `main` ni por una release: lo publ
 
 1. Lee del repositorio GitOps la versión de código que corre allí.
 2. Genera la página con la plantilla y el `genera.py` de esa etiqueta, nunca con los de `main`, con `documentos` en el commit que fijó el job `foto` y, si la hay, con su foto.
-3. Pasa la puerta de firmas: todos los commits de `documentos` que tocan lo que lee la página, también los de una rama que entró con un merge y el propio merge, y los que enseña la tabla de cambios, tienen que estar firmados por una clave de `firmantes` (los de esa etiqueta). Si alguno no lo está, se para, dice cuáles (los 7 primeros caracteres) y no publica nada.
+3. Pasa la puerta de firmas: todos los commits de `documentos` que tocan lo que lee la página, también los de una rama que entró con un merge y el propio merge, y los que enseña la tabla de cambios, tienen que estar firmados por una clave de `firmantes` (los de esa etiqueta). El squash de un pull request vale si lo están sus commits (ver «El squash de un pull request»). Si alguno no lo está, se para, dice cuáles (los 7 primeros caracteres) y no publica nada.
 4. Si el overlay ya declara ese contenido, acaba sin hacer nada.
 5. Lo prueba como `imagen`: nginx de esa versión en solo lectura y uid 101, con el contenido montado como en el clúster, `comprueba.py` y los tests de la versión.
 6. Entra en GHCR, publica `transparencia-contenido:<versión>-doc<7 del commit de documentos>` sin atestaciones (D34) y sale. Las etiquetas OCI dicen la versión de código y el commit de `documentos`. Una etiqueta ya publicada no se mueve. Si se generó con la foto de GitHub, la etiqueta lleva además `-gh<7 del SHA-256 de la foto>`: con la misma foto sale la misma etiqueta, y una foto nueva da una etiqueta nueva.

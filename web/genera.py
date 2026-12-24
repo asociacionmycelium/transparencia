@@ -29,7 +29,10 @@ ejemplo, y llega a esta página cuando haya datos de verdad (issues #2 a #5).
 
 Las firmas de documentos se comprueban contra las claves de web/firmantes, pero
 este guion no se para si una firma no es buena: solo marca cada cambio de la
-tabla como «Verificada» o «No comprobada». La puerta que no deja publicar nada si
+tabla como «Verificada» o «No comprobada». El squash de un pull request lo firma
+GitHub: sale «Verificada» si los commits de ese pull request están firmados y el
+contenido es el mismo (web/firmas.py). Para mirarlo hace falta red; si no la hay, el
+guion se para, porque la página diría «No comprobada» de un cambio bien firmado. La puerta que no deja publicar nada si
 un cambio que la página usa o enseña no está firmado es puerta() en
 web/contenido.py (D38, #54).
 
@@ -63,6 +66,7 @@ from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
 
+import firmas   # web/firmas.py: qué cambios de documentos valen como firmados
 import proyectos   # web/proyectos.py: el contrato de la sección Proyectos (D48, #79)
 
 AQUI = Path(__file__).parent
@@ -234,7 +238,8 @@ def cambios():
     La firma (%G?) se comprueba contra las claves de web/firmantes, que se
     pasan a git solo para esta llamada (-c gpg.ssh.allowedSignersFile=): ni la
     configuración de git de esta máquina ni la de documentos cuentan, así que
-    sale igual aquí y en el CI. Si no da «G», la página no la da por buena.
+    sale igual aquí y en el CI. Si no da «G», ni ella ni las de su pull request
+    si es un squash (firmas.comprueba), la página no la da por buena.
     """
     if not FIRMANTES.is_file():
         para(f"no encuentro {FIRMANTES}: sin la lista de claves no se puede comprobar ninguna firma")
@@ -245,9 +250,14 @@ def cambios():
             check=True, capture_output=True, text=True).stdout
     except (subprocess.CalledProcessError, FileNotFoundError) as e:
         para(f"no puedo leer el historial de {DOCUMENTOS}: {e}")
+    lineas = [linea.split("\x1f", 3) for linea in salida.splitlines()]
+    try:
+        estados = firmas.comprueba(DOCUMENTOS, FIRMANTES, {h: firma for h, _, firma, _ in lineas})
+    except firmas.ErrorFirmas as e:
+        para(f"no puedo comprobar las firmas de documentos: {e}")
     filas = []
-    for linea in salida.splitlines():
-        h, dia, firma, asunto = linea.split("\x1f", 3)
+    for h, dia, _, asunto in lineas:
+        firma = estados[h]
         if firma == "G":
             celda = '<span class="firmada">Verificada</span>'
         else:

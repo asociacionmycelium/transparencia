@@ -53,7 +53,8 @@ repositorio que lo guarda: solo «el overlay de qa» o «el overlay de prod».
 Puerta de firmas: tienen que estar firmados por una clave de web/firmantes de la versión todos
 los commits de documentos que tocan lo que lee la página (manifiesto.md, junta/pendientes.md, privacidad.md y
 datos/proyectos.json) y todos los que enseña la tabla de cambios de la página generada. Si alguno no da
-«G», se para, dice cuáles y no deja nada en --salida. Una clave que se retira no se borra de
+«G», se para, dice cuáles y no deja nada en --salida. El squash de un pull request lo firma GitHub: vale
+si los commits de ese pull request están firmados y el contenido es el mismo (web/firmas.py). Una clave que se retira no se borra de
 web/firmantes: se le pone valid-before con la fecha, y git comprueba cada firma con la fecha del
 commit, así que los commits anteriores siguen pasando.
 
@@ -74,6 +75,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import firmas   # web/firmas.py: qué cambios de documentos valen como firmados
 import proyectos   # web/proyectos.py: el contrato de la sección Proyectos (D48, #79)
 
 AQUI = Path(__file__).resolve().parent
@@ -370,7 +372,8 @@ def cmd_foto(a):
 # ---------- Puerta de firmas ----------
 
 def puerta(docs, firmantes, html):
-    """Los (commit, estado) de documentos que la página enseña o usa y no dan «G» contra firmantes.
+    """Los (commit, estado) de documentos que la página enseña o usa y no están firmados con una clave de firmantes,
+    ni ellos ni, si son el squash de un pull request, los commits de este (firmas.comprueba).
     Con --full-history: también los commits de una rama que entró con un merge, aunque su cambio no sobreviviera, y el propio merge si cambia alguna fuente respecto a un padre."""
     config = (f"gpg.ssh.allowedSignersFile={firmantes}", "log.showSignature=false")
     formato = "--format=%H%x1f%G?"
@@ -384,6 +387,10 @@ def puerta(docs, firmantes, html):
         if linea.strip():
             h, estado = linea.split("\x1f", 1)
             estados[h] = estado
+    try:
+        estados = firmas.comprueba(docs, firmantes, estados)
+    except firmas.ErrorFirmas as e:
+        para(f"puerta de firmas: no se han podido comprobar las firmas de documentos: {e}. No se publica nada.")
     return [(h, e) for h, e in estados.items() if e != "G"]
 
 
